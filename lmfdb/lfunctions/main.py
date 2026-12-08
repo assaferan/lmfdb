@@ -1120,11 +1120,11 @@ def l_function_smf_old_page(weight, orbit, number):
     return redirect_lfunction(weight, orbit)
 
 
-@l_function_page.route("/ModularForm/GSp/Q/<int:degree>/<family>/<int:level>/<weight>/<char_orbit_label>/<hecke_orbit>/")
+@l_function_page.route("/ModularForm/GSp/Q/<int:degree>/<family>/<int:level>/<weight>/<aut_type>/<char_orbit_label>/<hecke_orbit>/")
 @label_redirect_wrapper
-def l_function_smf_page(degree, family, level, weight, char_orbit_label, hecke_orbit):
+def l_function_smf_page(degree, family, level, weight, aut_type, char_orbit_label, hecke_orbit):
     # if it passed the label_redirect_wrapper, then the url is not in the database
-    label = '.'.join(map(str, [degree, family, level, weight, char_orbit_label, hecke_orbit]))
+    label = '.'.join(map(str, [degree, family, level, weight, aut_type, char_orbit_label, hecke_orbit]))
     return abort(404, "L-function for Siegel modular form %s not found" % label)
 
 
