@@ -60,8 +60,8 @@ def get_bread(**kwds):
              ('level', 'Level %s', 'smf.by_url_level'),
              ('weight', 'Weight %s', 'smf.by_url_full_space_label'),
              ('char_orbit_label', 'Character orbit %s', 'smf.by_url_space_label'),
-             ('hecke_orbit', 'Newform orbit %s', 'smf.by_url_newform_label'),
-             ('embedding_label', 'Embedding %s', 'smf.by_url_newform_conrey5')]
+             ('aut_type', 'Type %s', 'smf.by_url_type_space_label'),
+             ('hecke_orbit', 'Newform orbit %s', 'smf.by_url_newform_label')]
     bread = [('Modular forms', url_for('modular_forms')),
              ('Siegel', url_for("smf.index"))]
     if 'other' in kwds:
@@ -294,7 +294,8 @@ class WebNewformSpace():
 #        self.char_conrey = self.conrey_indexes[0]
 #        self.char_conrey_str = r'\chi_{%s}(%s,\cdot)' % (self.level, self.char_conrey)
         self.newforms = list(db.smf_newforms.search({'space_label':self.label}, projection=2))
-        self.newforms = sorted(self.newforms, key=lambda f : (aut_rep_type_sort_key(f['aut_rep_type']), f['dim']))
+        # label order: the type (G, Y, P, Q, F), then the orbit within the type
+        self.newforms = sorted(self.newforms, key=lambda f : (aut_rep_type_sort_key(f['aut_rep_type']), f['hecke_orbit']))
 #        oldspaces = db.mf_subspaces.search({'label':self.label, 'sub_level':{'$ne':self.level}}, ['sub_level', 'sub_char_orbit_index', 'sub_conrey_indexes', 'sub_mult'])
 #        self.oldspaces = [(old['sub_level'], old['sub_char_orbit_index'], old['sub_conrey_indexes'][0], old['sub_mult']) for old in oldspaces]
         self.dim_grid = DimGrid.from_db(data)
@@ -373,6 +374,21 @@ class WebNewformSpace():
         if data is None:
             raise ValueError("Space %s not found" % label)
         return WebNewformSpace(data)
+
+    def restrict_to_type(self, aut_type):
+        """The page of the newspace of type aut_type (label degree.family.level.weight.type.char):
+        the newforms of that type only."""
+        parts = self.label.split('.')
+        self.type_label = '.'.join(parts[:-1] + [aut_type, parts[-1]])
+        self.aut_type = aut_type
+        self.newforms = [f for f in self.newforms if f['aut_rep_type'] == aut_type]
+        self.title = r"Space of Siegel modular forms of type (%s), level %s and weight %s" % (aut_type, self.level, tuple(self.weight))
+        self.properties = [('Label', self.type_label)] + [p for p in self.properties if p[0] not in ('Label', 'Newform subspaces')]
+        self.properties.append(('Newform subspaces', str(len(self.newforms))))
+        self.friends = [('Newspace ' + self.label, url_for('smf.by_url_space_label', degree=self.degree, family=self.family,
+                                                           level=self.level, weight='.'.join(map(str, self.weight)),
+                                                           char_orbit_label=self.char_orbit_label))] + list(self.friends or [])
+        return self
 
     @property
     def char_orbit_link(self):

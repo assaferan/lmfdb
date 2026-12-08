@@ -117,9 +117,10 @@ def name_and_object_from_url(url, check_existence=False):
                 obj_exists = 'CM' not in label
                 if check_existence:
                     obj_exists = db.bmf_forms.label_exists(label)
-        elif url_split[1] == 'GSp' and url_split[2] == 'Q' and len(url_split) >= 9:
-            # ModularForm/GSp/Q/2/K/61/3.0/a/a, possibly followed by an embedding
-            newform_label = ".".join(url_split[3:9])
+        elif url_split[1] == 'GSp' and url_split[2] == 'Q' and len(url_split) >= 10:
+            # ModularForm/GSp/Q/2/K/61/3.0/G/a/a (degree, family, level, weight, type, character
+            # orbit, newform orbit), possibly followed by an embedding
+            newform_label = ".".join(url_split[3:10])
             name = 'Siegel modular form ' + ".".join(url_split[3:])
             obj_exists = True
             if check_existence:
