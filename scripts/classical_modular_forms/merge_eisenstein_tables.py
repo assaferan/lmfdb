@@ -15,7 +15,8 @@ expects the merged tables is deployed.  Without ``--swap`` or ``--revert`` it
 only runs the checks.
 
 After the swap, refresh the statistics (``db.mf_newforms.stats.refresh_stats()``
-etc.); the CMF statistics page and the front-page counts read them.  The
+etc.) and run ``eisenstein_stats.py``, which adds the statistics restricted by
+``is_cuspidal`` that the CMF statistics page and the front-page counts read.  The
 column-description knowls ``columns.mf_X_eis.<col>`` of the new columns should
 be copied to ``columns.mf_X.<col>``.
 """
