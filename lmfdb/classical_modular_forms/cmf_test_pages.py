@@ -69,8 +69,8 @@ class CMFTest(LmfdbTest):
         res = []
         n = 0
         url = '/ModularForm/GL2/Q/holomorphic/%d/%d/' % (level, weight)
-        newspaces = list(db.mf_newspaces.search({'level':level,'weight':weight, 'char_parity':-1 if bool(weight % 2) else 1}, ['label', 'dim']))
-        newforms = list(db.mf_newforms.search({'level':level,'weight':weight}, ['label', 'space_label', 'dim']))
+        newspaces = list(db.mf_newspaces.search({'level':level,'weight':weight,'char_parity':-1 if bool(weight % 2) else 1,'is_cuspidal':True}, ['label', 'dim']))
+        newforms = list(db.mf_newforms.search({'level':level,'weight':weight,'is_cuspidal':True}, ['label', 'space_label', 'dim']))
         dim = gp("mfdim([%s,%s,-1],0)" % (level,weight))
         if dim is None:
             for ns in newspaces:
@@ -130,7 +130,7 @@ class CMFTest(LmfdbTest):
                 res.append((None, url))
 
         #test wrong parity newspaces
-        for ns in list(db.mf_newspaces.search({'level':level,'weight':weight, 'char_parity':1 if bool(weight % 2) else -1}, ['label', 'dim'])):
+        for ns in list(db.mf_newspaces.search({'level':level,'weight':weight, 'char_parity':1 if bool(weight % 2) else -1, 'is_cuspidal':True}, ['label', 'dim'])):
             label = ns['label']
             dim = ns['dim']
             url = '/ModularForm/GL2/Q/holomorphic/' + label.replace('.','/') + '/'

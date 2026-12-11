@@ -21,7 +21,7 @@ from lmfdb.utils import (
     raw_typeset_poly, raw_typeset_poly_factor, raw_typeset_qexp
 )
 from lmfdb.number_fields.web_number_field import nf_display_knowl
-from lmfdb.number_fields.number_field import field_pretty
+from lmfdb.number_fields.number_field import field_pretty, poly_to_field_label
 from lmfdb.groups.abstract.main import abstract_group_display_knowl
 from lmfdb.sato_tate_groups.main import st_display_knowl
 from .web_space import convert_spacelabel_from_conrey, get_bread, cyc_display
@@ -29,18 +29,19 @@ from .web_space import convert_spacelabel_from_conrey, get_bread, cyc_display
 LABEL_RE = re.compile(r"^[0-9]+\.[0-9]+\.[a-z]+\.[a-z]+$")
 EMB_LABEL_RE = re.compile(r"^[0-9]+\.[0-9]+\.[a-z]+\.[a-z]+\.[0-9]+\.[0-9]+$")
 INTEGER_RANGE_RE = re.compile(r"^([0-9]+)-([0-9]+)$")
-
+LABEL_EIS_RE = re.compile(r"^[0-9]+\.[0-9]+\.E\.[a-z]+\.[a-z]+$")
+EMB_LABEL_EIS_RE = re.compile(r"^[0-9]+\.[0-9]+\.E\.[a-z]+\.[a-z]+\.[0-9]+\.[0-9]+$")
 
 # we may store alpha_p with p <= 3000
 primes_for_angles = prime_range(3000)
 
 
 def valid_label(label):
-    return bool(LABEL_RE.match(label))
+    return bool(LABEL_RE.match(label)) or bool(LABEL_EIS_RE.match(label))
 
 
 def valid_emb_label(label):
-    return bool(EMB_LABEL_RE.match(label))
+    return bool(EMB_LABEL_RE.match(label)) or bool(EMB_LABEL_EIS_RE.match(label))
 
 
 def decode_hecke_orbit(code):
@@ -181,14 +182,15 @@ class WebNewform():
         self.has_exact_qexp = False
         self.hecke_ring_cyclotomic_generator = None # in case there is no data in mf_hecke_nf
         if self.embedding_label is None:
-            hecke_cols = ['hecke_ring_numerators', 'hecke_ring_denominators', 'hecke_ring_inverse_numerators', 'hecke_ring_inverse_denominators', 'hecke_ring_cyclotomic_generator', 'hecke_ring_character_values', 'hecke_ring_power_basis', 'maxp']
+            hecke_cols = ['hecke_ring_numerators', 'hecke_ring_denominators', 'hecke_ring_inverse_numerators', 'hecke_ring_inverse_denominators', 'hecke_ring_cyclotomic_generator', 'hecke_ring_character_values', 'hecke_ring_power_basis', 'maxp', 'a0_num', 'a0_denom']
             if self.dim == 1:
                 # avoid using mf_hecke_nf when the dimension is 1
                 vals = ConreyCharacter(self.level, db.char_dirichlet.lookup("%s.%s" % (self.level,self.char_orbit_label),projection="first")).values_gens
                 # ConreyCharacter.values_gens returns the exponent of character values,
                 # But we need the character values themselves here when hecke_ring_cyclotomic_generator is unspecified.
                 vals = [[v[0],[1] if v[1] == 0 else [-1]] for v in vals]
-                eigenvals = { 'hecke_ring_cyclotomic_generator': 0, 'hecke_ring_character_values': vals, 'hecke_ring_power_basis': True, 'maxp': previous_prime(len(self.traces)+1), 'an': self.traces }
+                eigenvals = { 'hecke_ring_cyclotomic_generator': 0, 'hecke_ring_character_values': vals, 'hecke_ring_power_basis': True, 'maxp': previous_prime(len(self.traces)+1), 'an': self.traces, 'a0_num' : self.trace_a0_num, 'a0_denom' : self.a0_denom }
+                
             else:
                 eigenvals = db.mf_hecke_nf.lucky({'hecke_orbit_code': self.hecke_orbit_code}, ['an'] + hecke_cols)
             if eigenvals and eigenvals.get('an'):
@@ -196,12 +198,18 @@ class WebNewform():
                 for attr in hecke_cols:
                     setattr(self, attr, eigenvals.get(attr))
                 m = self.hecke_ring_cyclotomic_generator
-                if m is None or m == 0:
+                # if m is None or m == 0:
+                #    m = 0
+                #    zero = [0] * self.dim
+                # else:
+                #    zero = []
+                if m is None:
                     m = 0
-                    zero = [0] * self.dim
-                else:
-                    zero = []
-                self.qexp = [zero] + eigenvals['an']
+                if 'a0_num' not in eigenvals:
+                    eigenvals['a0_num'] = 0 
+                a0_num = eigenvals['a0_num']
+                # This is only the numerator, has to add the denominator
+                self.qexp = [a0_num] + eigenvals['an']
                 self.qexp_prec = len(self.qexp)
                 self.single_generator = self.hecke_ring_power_basis or (self.dim == 2)
                 # This is not enough, for some reason
@@ -251,7 +259,10 @@ class WebNewform():
             self.properties += [(None, '<img src="{0}" width="200" height="200"/>'.format(self.plot))]
 
         self.properties += [('Level', prop_int_pretty(self.level)),
-                            ('Weight', prop_int_pretty(self.weight))]
+                            ('Weight', prop_int_pretty(self.weight)),
+                            ('Cuspidal', 'yes' if self.is_cuspidal == 1 else 'no')
+                            ]
+
         if self.embedding_label is None:
             self.properties.append(('Character orbit', '%s.%s' % (self.level, self.char_orbit_label)))
         else:
@@ -292,14 +303,17 @@ class WebNewform():
         self.title = "Newform orbit %s" % (self.label)
 
         self.base_label = [str(s) for s in [self.level, self.weight]]
+        if not self.is_cuspidal:
+            self.base_label += ['E']
         self.ns1_label = '.'.join(self.base_label)
         self.ns_label = '.'.join(self.base_label + [self.char_orbit_label])
         self.ns_data = db.mf_newspaces.lookup(self.ns_label)
+        self.automorphic_type = 'C' if self.is_cuspidal else 'E'
 
     # Breadcrumbs
     @property
     def bread(self):
-        kwds = {"level": self.level, "weight": self.weight, "char_orbit_label": self.char_orbit_label,
+        kwds = {"level": self.level, "weight": self.weight, "char_orbit_label_or_automorphic_type" : self.automorphic_type, "char_orbit_label": self.char_orbit_label,
                     "hecke_orbit": cremona_letter_code(self.hecke_orbit - 1)}
         if self.embedding_label is not None:
             kwds['embedding_label'] = self.embedding_label
@@ -381,7 +395,7 @@ class WebNewform():
         res += names_and_urls(related_objects)
 
         # finally L-functions
-        if (self.weight <= 200) and not ((self.level > 10000) and (self.weight == 2)): # L-functions for the weight 2 and level > 10000 forms haven't been computed as of 2024/04/11.
+        if (self.weight <= 200) and not ((self.level > 10000) and (self.weight == 2)) and (self.is_cuspidal): # L-functions for the weight 2 and level > 10000 forms haven't been computed as of 2024/04/11.
             if (self.dim == 1 or not self.embedding_label) and db.lfunc_instances.exists({'url': nf_url[1:]}):
                 res.append(('L-function ' + self.label, '/L' + nf_url))
             if self.embedding_label is None and len(self.conrey_orbit) * self.rel_dim > 50:
@@ -495,6 +509,7 @@ class WebNewform():
             cc_proj.append(angles_projection)
 
         cc_data = list(db.mf_hecke_cc.search(query, projection=cc_proj))
+        
         if not cc_data:
             self.has_complex_qexp = False
         else:
@@ -543,7 +558,11 @@ class WebNewform():
         data = db.mf_newforms.lookup(label)
         if data is None:
             # Display a different error if Nk^2 is too large
-            N, k, a, x = label.split('.')
+            split_label = label.split('.')
+            if len(split_label) == 4:
+                N, k, a, x = split_label
+            elif len(split_label) == 5:
+                N, k, aut_type, a, x = split_label
             Nk2 = int(N) * int(k) * int(k)
             nontriv = a != "a"
             from .main import Nk2_bound
@@ -580,6 +599,8 @@ class WebNewform():
         if m and (d != 2 or self.hecke_ring_cyclotomic_generator):
             return cyc_display(m, d, self.field_poly_is_real_cyclotomic)
         else:
+            if d == 2:
+                self.nf_label = poly_to_field_label(self.field_poly)
             return field_display_gen(self.nf_label, self.field_poly, self.field_disc_factorization)
 
     @property
@@ -694,7 +715,8 @@ class WebNewform():
             return r'no (minimal twist has level %s)' % (self.minimal_twist.split('.')[0]) if self.minimal_twist else r'no'
 
     def display_newspace(self):
-        s = r'\(S_{%s}^{\mathrm{new}}('
+        e_or_s = "S" if self.is_cuspidal else "E"
+        s = r'\(' + e_or_s + r'_{%s}^{\mathrm{new}}('
         if self.char_order == 1:
             s += r'\Gamma_0(%s))\)'
         else:
@@ -955,6 +977,33 @@ function switch_basis(btype) {
             ord_deg_min = r" (of %s \(%d\), %s \(%d\), %s)" % (ord_knowl, self.char_order, deg_knowl, self.char_degree, min_knowl)
         return self.char_orbit_link + ord_deg_min
 
+    @property
+    def eisenstein_character_pair(self):
+        r"""
+        For an Eisenstein newform `E_{\psi,\varphi}`, with
+        `a_n = \sum_{m \mid n} \psi(n/m) \varphi(m) m^{k-1}`, the labels of the
+        Galois orbits of `\psi` and `\varphi`, in that order; ``None`` for cusp forms.
+
+        They are the two Dirichlet character links in ``related_objects``,
+        which the data stores in the order `(\psi, \varphi)`.
+        """
+        if self.is_cuspidal:
+            return None
+        pair = tuple('.'.join(url.split('/')[2:4]) for url in self.related_objects
+                     if url.startswith('Character/Dirichlet/'))
+        return pair if len(pair) == 2 else None
+
+    def display_eisenstein_series(self):
+        pair = self.eisenstein_character_pair
+        if pair is None:
+            return None
+        if self.weight == 2 and self.level > 1 and pair == ('1.a', '1.a'):
+            # the newform at prime level N built from the quasimodular E_2
+            return r'\(E_2(z) - %d E_2(%dz)\)' % (self.level, self.level)
+        psi, phi = (display_knowl('character.dirichlet.orbit_data', title=label, kwargs={'label': label})
+                    for label in pair)
+        return r'\(E_{\psi,\varphi}\), where \([\psi] = \) %s and \([\varphi] = \) %s' % (psi, phi)
+
     def display_character_values(self):
         gens = [r'      <td class="dark border-right border-bottom">\(n\)</td>']
         vals = [r'      <td class="dark border-right">\(\chi(n)\)</td>']
@@ -1179,6 +1228,8 @@ function switch_basis(btype) {
         return '\n'.join(twists1) + '\n<div style="float: left">&emsp;&emsp;&emsp;&emsp;</div>\n' + '\n'.join(twists2) + '\n<br clear="all" />\n'
 
     def sato_tate_display(self):
+        if not self.is_cuspidal:
+            return abstract_group_display_knowl(self.sato_tate_group) if self.sato_tate_group else 'not computed'
         return st_display_knowl(self.sato_tate_group) if self.sato_tate_group else 'not computed'
 
     def q_expansion_cc(self, prec_max):
@@ -1221,14 +1272,14 @@ function switch_basis(btype) {
                         out[e] += c
                     return out
                 coeffs = [to_list(data) for data in self.qexp[:prec]]
-                return raw_typeset_qexp(coeffs, superscript=True, var=self._zeta_print, final_rawvar='z')
+                return raw_typeset_qexp(coeffs, superscript=True, var=self._zeta_print, final_rawvar='z', a0_denom=self.a0_denom)
             elif self.single_generator:
                 var = str(self._PrintRing.gen(0))
-                return raw_typeset_qexp(self.qexp[:prec], superscript=True, var=var, final_rawvar=var[0])
+                return raw_typeset_qexp(self.qexp[:prec], superscript=True, var=var, final_rawvar=var[0], a0_denom=self.a0_denom)
             else:
                 # in this case str(self._PrintRing.gen(0)) = beta1
                 # and thus the extra case
-                return raw_typeset_qexp(self.qexp[:prec])
+                return raw_typeset_qexp(self.qexp[:prec], a0_denom=self.a0_denom)
 
         else:
             return coeff_to_power_series([0,1], prec=2)._latex_()
@@ -1394,6 +1445,13 @@ function switch_basis(btype) {
     def _get_alpha(self, m, p, i):
         theta = CBF(self.cc_data[m]['angles'][p])
         unit = (2 * theta).exppii()
+        if not self.is_cuspidal:
+            # For an Eisenstein series E_{psi,phi} (a_p = psi(p) + phi(p) p^(k-1))
+            # the Satake parameters are alpha_p = phi(p) p^((k-1)/2) and
+            # beta_p = psi(p) p^(-(k-1)/2): not on the unit circle.  The stored
+            # angle is Arg(alpha_p), so we restore its absolute value here;
+            # beta_p = chi(p)/alpha_p is computed below as for cusp forms.
+            unit *= CBF(p) ** ((ZZ(self.weight) - 1) / 2)
         if i == 0:
             res = unit
         else:
