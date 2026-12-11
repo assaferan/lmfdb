@@ -587,21 +587,23 @@ def mf_hecke_cc():
         N, k = info.get('N','0').strip(), info.get('k', '0').strip()
         if N.isdigit() and k.isdigit():
             N, k = int(N), int(k)
+            # the files served below hold cusp forms only; mf_hecke_cc also has Eisenstein embeddings
+            cusp = {"label": {"$not": {"$like": "%.E.%"}}}
             if 'N' not in info:
-                Nlist = db.mf_hecke_cc.distinct("level", {"weight": k})
+                Nlist = db.mf_hecke_cc.distinct("level", dict(cusp, weight=k))
                 if Nlist:
                     Nlist = [Nlist[i:i+10] for i in range(0, len(Nlist), 10)]
                     return render_template("mf_hecke_cc.html", k=k, Nlist=Nlist, title=t, bread=bread, learnmore=learnmore)
                 else:
                     errors.append(f"The database does not contain any newforms with weight {k}")
             elif 'k' not in info:
-                klist = db.mf_hecke_cc.distinct("weight", {"level": N})
+                klist = db.mf_hecke_cc.distinct("weight", dict(cusp, level=N))
                 if klist:
                     klist = [klist[i:i+10] for i in range(0, len(klist), 10)]
                     return render_template("mf_hecke_cc.html", N=N, klist=klist, title=t, bread=bread, learnmore=learnmore)
                 else:
                     errors.append(f"The database does not contain any newforms with level {N}")
-            elif db.mf_hecke_cc.exists({"level":N, "weight":k}):
+            elif db.mf_hecke_cc.exists(dict(cusp, level=N, weight=k)):
                 if 'label' in info:
                     label = info['label']
 

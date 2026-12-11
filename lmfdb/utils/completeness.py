@@ -2960,15 +2960,26 @@ CompletenessChecker("lfunc_search", [
 ])
 
 
+def _cuspidal_query(query):
+    # mf_newforms also holds Eisenstein newforms (is_cuspidal False), with a smaller range
+    return query.get("is_cuspidal") is True
+
+
+def _weight_at_least_two(query):
+    # there are no weight 1 Eisenstein newforms in the database
+    return "weight" in query and IntegerSet(query["weight"]).is_subset(IntegerSet(RealSet.unbounded_above_closed(2)))
+
+
 CompletenessChecker("mf_newforms", [
-    ("Nk2", Bound(4000), "newforms with $Nk^2$ at most 4000"),
-    (("char_order", "Nk2"), CBound(1, 40000), "newforms with trivial character and $Nk^2$ at most 40000"),
-    (("level", "Nk2"), Bound(24, 40000), "newforms with level $N$ at most 24 and $Nk^2$ at most 40000"),
-    (("level", "Nk2"), Bound(10, 100000), "newforms with level $N$ at most 10 and $Nk^2$ at most 100000"),
-    (("level", "weight"), Bound(100, 12), "newforms with level at most 100 and weight at most 12"),
+    ("Nk2", Bound(4000), "cusp newforms with $Nk^2$ at most 4000", None, _cuspidal_query),
+    ("Nk2", Bound(4000), "newforms of weight at least 2 with $Nk^2$ at most 4000", None, _weight_at_least_two),
+    (("char_order", "Nk2"), CBound(1, 40000), "cusp newforms with trivial character and $Nk^2$ at most 40000", None, _cuspidal_query),
+    (("level", "Nk2"), Bound(24, 40000), "cusp newforms with level $N$ at most 24 and $Nk^2$ at most 40000", None, _cuspidal_query),
+    (("level", "Nk2"), Bound(10, 100000), "cusp newforms with level $N$ at most 10 and $Nk^2$ at most 100000", None, _cuspidal_query),
+    (("level", "weight"), Bound(100, 12), "cusp newforms with level at most 100 and weight at most 12", None, _cuspidal_query),
     # k > 1, dim S_k^new(N,chi) <= 100, Nk2 <= 40000
-    (("weight", "char_order", "level"), CBound(2, 1, 50000), "newforms with trivial character, weight 2, and level at most 50000"),
-    (("weight", "char_order", "level"), CPrimeBound(2, 1, 1000000), "newforms with trivial character, weight 2 and prime level at most a million")],
+    (("weight", "char_order", "level"), CBound(2, 1, 50000), "cusp newforms with trivial character, weight 2, and level at most 50000", None, _cuspidal_query),
+    (("weight", "char_order", "level"), CPrimeBound(2, 1, 1000000), "cusp newforms with trivial character, weight 2 and prime level at most a million", None, _cuspidal_query)],
                     fill=[CMFFiller()])
 
 
