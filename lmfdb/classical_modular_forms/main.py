@@ -806,11 +806,6 @@ def jump_box(info):
             jump = newjump
     #handle direct trace_hash search
     if re.match(r'^\#\d+$', jump) and ZZ(jump[1:]) < 2**61:
-<<<<<<< HEAD
-        label = db.mf_newforms.lucky({'trace_hash': ZZ(jump[1:].strip())}, projection="label")
-        if label:
-            return redirect(url_for_label(label), 301)
-=======
         h = ZZ(jump[1:].strip())
         forms = list(db.mf_newforms.search({'trace_hash': h}, ['label', 'is_cuspidal'], limit=2))
         if len(forms) == 1:
@@ -819,7 +814,6 @@ def jump_box(info):
             # newforms with the same traces of a_p for 2^12 < p < 2^13, such as the Eisenstein
             # newforms E_2(z) - qE_2(qz): list them all
             return redirect(url_for('.index', trace_hash=h, is_cuspidal='yes' if forms[0]['is_cuspidal'] else 'no'), 302)
->>>>>>> 92900ed15 (Trace hashes of Eisenstein newforms: test them, and list newforms sharing a hash)
         else:
             errmsg = "hash %s not found"
     elif jump == 'yes':
