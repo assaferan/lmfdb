@@ -64,10 +64,10 @@ class EisensteinDataTest(LmfdbTest):
         """
         # one query per weight, so that none runs long on a replica
         forms = []
-        for k in db.mf_newforms_eis.distinct('weight', {'is_cuspidal': False}):
-            forms += list(db.mf_newforms_eis.search({'is_cuspidal': False, 'weight': k},
+        for k in db.mf_newforms.distinct('weight', {'is_cuspidal': False}):
+            forms += list(db.mf_newforms.search({'is_cuspidal': False, 'weight': k},
                                                     ['label', 'weight', 'related_objects', 'analytic_rank', 'analytic_rank_proved']))
-        assert len(forms) == db.mf_newforms_eis.count({'is_cuspidal': False})
+        assert len(forms) == db.mf_newforms.count({'is_cuspidal': False})
         orbits = sorted({orbit_label(url) for f in forms for url in f['related_objects']})
         chars = {r['label']: r for r in db.char_dirichlet.search({'label': {'$in': orbits}},
                                                                 ['label', 'is_even', 'is_primitive', 'modulus'])}
@@ -94,7 +94,7 @@ class EisensteinDataTest(LmfdbTest):
         the stored Galois orbits, with product the character of the embedding,
         and give its stored `a_p` for `p < 50`.
         """
-        forms = {f['hecke_orbit_code']: f for f in db.mf_newforms_eis.search(
+        forms = {f['hecke_orbit_code']: f for f in db.mf_newforms.search(
             {'is_cuspidal': False, 'level': {'$lte': 60}},
             ['label', 'level', 'weight', 'dim', 'hecke_orbit_code', 'related_objects', 'embedded_related_objects'])}
         orbits = sorted({orbit_label(url) for f in forms.values() for url in f['related_objects']})
@@ -102,7 +102,7 @@ class EisensteinDataTest(LmfdbTest):
         # a_p / p^((k-1)/2) for p < 50 only, in one query
         primes = prime_range(50)
         cols = SQL(', ').join(SQL('an_normalized[{0}][1], an_normalized[{0}][2]').format(SQL(str(p))) for p in primes)
-        cur = db._execute(SQL("SELECT hecke_orbit_code, embedding_m, conrey_index, {0} FROM mf_hecke_cc_eis "
+        cur = db._execute(SQL("SELECT hecke_orbit_code, embedding_m, conrey_index, {0} FROM mf_hecke_cc "
                               "WHERE level <= 60 AND label LIKE %s").format(cols), ['%.E.%'])
         embeddings = defaultdict(list)
         for code, m, n, *vals in cur:
@@ -142,7 +142,7 @@ class EisensteinDataTest(LmfdbTest):
         """
         page = self.tc.get('/ModularForm/GL2/Q/holomorphic/7/3/E/d/a/').get_data(as_text=True)
         assert 'Newform orbit 7.3.E.d.a' in page
-        data = db.mf_hecke_nf_eis.lucky({'label': '7.3.E.d.a'}, ['a0_num', 'a0_denom'])
+        data = db.mf_hecke_nf.lucky({'label': '7.3.E.d.a'}, ['a0_num', 'a0_denom'])
         assert data is not None and data.get('a0_num') is not None
 
 
@@ -165,8 +165,8 @@ class EisensteinTwistTest(LmfdbTest):
         is twist minimal exactly when its minimal twist has its level.
         """
         forms = {}
-        for k in db.mf_newforms_eis.distinct('weight', {'is_cuspidal': False}):
-            for f in db.mf_newforms_eis.search({'is_cuspidal': False, 'weight': k},
+        for k in db.mf_newforms.distinct('weight', {'is_cuspidal': False}):
+            for f in db.mf_newforms.search({'is_cuspidal': False, 'weight': k},
                                                ['label', 'level', 'weight', 'minimal_twist', 'is_twist_minimal', 'inner_twist_count']):
                 forms[f['label']] = f
         wrong = []
@@ -195,19 +195,19 @@ class EisensteinTwistTest(LmfdbTest):
 
         def coefficients(labels):
             cols = SQL(', ').join(SQL('an_normalized[{0}][1], an_normalized[{0}][2]').format(SQL(str(p))) for p in primes)
-            cur = db._execute(SQL("SELECT label, {0} FROM mf_hecke_cc_eis WHERE label = ANY(%s)").format(cols), [sorted(labels)])
+            cur = db._execute(SQL("SELECT label, {0} FROM mf_hecke_cc WHERE label = ANY(%s)").format(cols), [sorted(labels)])
             return {label: {p: CDF(vals[2 * i], vals[2 * i + 1]) for i, p in enumerate(primes)} for label, *vals in cur}
 
         checked = 0
         for label in self.SAMPLE:
-            f = db.mf_newforms_eis.lookup(label, T.NEWFORM_COLUMNS + ['inner_twists', 'inner_twist_count'])
+            f = db.mf_newforms.lookup(label, T.NEWFORM_COLUMNS + ['inner_twists', 'inner_twist_count'])
             N, k = f['level'], f['weight']
             nf_rows = T.eisenstein_twists(SimpleNamespace(**f))
             # the inner twists are the stored ones
             inner = sorted([1, r['multiplicity'], r['conductor'], r['twisting_char_orbit'], r['parity'], r['order'], r['self_twist_disc']]
                            for r in nf_rows if r['target_label'] == label)
             assert inner == sorted(f['inner_twists']) and sum(t[1] for t in inner) == f['inner_twist_count'], label
-            for e in db.mf_hecke_cc_eis.search({'hecke_orbit_code': f['hecke_orbit_code']}, ['label', 'embedding_m']):
+            for e in db.mf_hecke_cc.search({'hecke_orbit_code': f['hecke_orbit_code']}, ['label', 'embedding_m']):
                 rows = T.eisenstein_embedded_twists(SimpleNamespace(**f), '.'.join(e['label'].split('.')[5:]))
                 assert rows, e['label']
                 assert len(rows) == sum(r['multiplicity'] for r in nf_rows), e['label']

@@ -161,10 +161,10 @@ def _class_members(newform, pair):
     if newform['weight'] == 2 and pair[0] == pair[1]:
         # lambda = 1 in weight 2: the E_{alpha,alpha}, of square level, and the E^{(q)} for q | N
         levels = sorted({c * c for c in range(2, 101)} | {int(q) for q in prime_divisors(newform["level"])})
-        return list(db.mf_newforms_eis.search({'weight': 2, 'is_cuspidal': False, 'level': {'$in': levels}}, NEWFORM_COLUMNS))
+        return list(db.mf_newforms.search({'weight': 2, 'is_cuspidal': False, 'level': {'$in': levels}}, NEWFORM_COLUMNS))
     if not newform.get('minimal_twist'):
         return None
-    return list(db.mf_newforms_eis.search({'minimal_twist': newform['minimal_twist'], 'is_cuspidal': False}, NEWFORM_COLUMNS))
+    return list(db.mf_newforms.search({'minimal_twist': newform['minimal_twist'], 'is_cuspidal': False}, NEWFORM_COLUMNS))
 
 
 def _twists_of_pair(newform, pair, members, pairs):
@@ -242,7 +242,7 @@ def eisenstein_embedded_twists(newform, embedding_label):
     """
     f = _source_data(newform)
     ero = f.get('embedded_related_objects')
-    emb = db.mf_hecke_cc_eis.lucky({'label': '%s.%s' % (f['label'], embedding_label)}, ['embedding_m'])
+    emb = db.mf_hecke_cc.lucky({'label': '%s.%s' % (f['label'], embedding_label)}, ['embedding_m'])
     if not ero or emb is None:
         return []
     pair = conrey_pair(ero[emb['embedding_m'] - 1])
@@ -256,7 +256,7 @@ def eisenstein_embedded_twists(newform, embedding_label):
     index = {(g['hecke_orbit_code'], m): (g, m) for g, p, _ in twists
              for m, urls in enumerate(g['embedded_related_objects'], 1) if conrey_pair(urls) == p}
     embeddings = {}
-    for e in db.mf_hecke_cc_eis.search({'hecke_orbit_code': {'$in': sorted({code for code, _ in index})}},
+    for e in db.mf_hecke_cc.search({'hecke_orbit_code': {'$in': sorted({code for code, _ in index})}},
                                        ['label', 'hecke_orbit_code', 'embedding_m', 'conrey_index']):
         if (e['hecke_orbit_code'], e['embedding_m']) in index:
             g, m = index[e['hecke_orbit_code'], e['embedding_m']]
