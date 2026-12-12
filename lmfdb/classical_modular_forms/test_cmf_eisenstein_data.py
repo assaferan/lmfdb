@@ -165,8 +165,8 @@ class EisensteinCoefficientFieldTest(LmfdbTest):
         """
         from sage.all import euler_phi, lcm, cyclotomic_polynomial
         forms = []
-        for k in db.mf_newforms_eis.distinct('weight', {'is_cuspidal': False}):
-            forms += list(db.mf_newforms_eis.search(
+        for k in db.mf_newforms.distinct('weight', {'is_cuspidal': False}):
+            forms += list(db.mf_newforms.search(
                 {'is_cuspidal': False, 'weight': k},
                 ['label', 'dim', 'related_objects', 'field_poly', 'field_poly_is_cyclotomic',
                  'field_poly_root_of_unity', 'field_disc', 'nf_label']))
