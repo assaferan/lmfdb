@@ -121,7 +121,7 @@ class CmfTest(LmfdbTest):
         from lmfdb import db
         full = os.environ.get('LMFDB_EISENSTEIN_FULL_SWEEP') == '1'
         newforms = defaultdict(list)
-        for f in db.mf_newforms_eis.search({'is_cuspidal': False, 'weight': {'$gt': 1}}, ['label', 'level', 'weight']):
+        for f in db.mf_newforms.search({'is_cuspidal': False, 'weight': {'$gt': 1}}, ['label', 'level', 'weight']):
             newforms[f['level'], f['weight']].append(f['label'])
         spaces = [(N, k) for k in range(2, 64) for N in range(1, 4000 // k**2 + 1)]
         if not full:

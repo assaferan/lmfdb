@@ -188,7 +188,7 @@ class EisensteinTraceTest(LmfdbTest):
     def forms(self, query):
         from lmfdb.classical_modular_forms.eisenstein_twists import NEWFORM_COLUMNS, character_pairs
         query = dict(query, is_cuspidal=False)
-        forms = list(db.mf_newforms_eis.search(query, NEWFORM_COLUMNS + ['traces']))
+        forms = list(db.mf_newforms.search(query, NEWFORM_COLUMNS + ['traces']))
         pairs = character_pairs(forms)
         return [(f, pairs[f['label']]) for f in forms]
 
@@ -251,11 +251,11 @@ class EisensteinLargeParameterTest(LmfdbTest):
     def test_large_spaces(self):
         from sage.all import ZZ
         from lmfdb.classical_modular_forms.eisenstein_twists import NEWFORM_COLUMNS, character_pairs
-        assert db.mf_newforms_eis.max('level', {'is_cuspidal': False}) == 1000
-        assert db.mf_newforms_eis.max('weight', {'is_cuspidal': False}) == 62
+        assert db.mf_newforms.max('level', {'is_cuspidal': False}) == 1000
+        assert db.mf_newforms.max('weight', {'is_cuspidal': False}) == 62
         for N, k in [(1, 62), (4, 31), (11, 19), (40, 10), (160, 5), (997, 2), (999, 2), (1000, 2)]:
             assert N * k**2 <= 4000
-            forms = list(db.mf_newforms_eis.search({'level': N, 'weight': k, 'is_cuspidal': False}, NEWFORM_COLUMNS + ['traces']))
+            forms = list(db.mf_newforms.search({'level': N, 'weight': k, 'is_cuspidal': False}, NEWFORM_COLUMNS + ['traces']))
             # counted by dimension, the newforms are the E_{psi,phi} with primitive psi, phi,
             # cond(psi) cond(phi) = N and psi phi of the parity of k, and for k = 2 and N
             # prime, E_2(z) - N E_2(Nz) (for k > 2 all the levels here are composite or 1)
@@ -271,7 +271,7 @@ class EisensteinLargeParameterTest(LmfdbTest):
             page = self.tc.get('/ModularForm/GL2/Q/holomorphic/%s/' % f['label'].replace('.', '/'), follow_redirects=True)
             assert page.status_code == 200 and f['label'] in page.get_data(as_text=True)
         # no primitive character has conductor 2, so there are no Eisenstein newforms of level 250
-        assert db.mf_newforms_eis.count({'level': 250, 'is_cuspidal': False}) == 0
+        assert db.mf_newforms.count({'level': 250, 'is_cuspidal': False}) == 0
         page = self.tc.get('/ModularForm/GL2/Q/holomorphic/?level=1000&weight=2&is_cuspidal=no&search_type=Traces&count=50',
                            follow_redirects=True).get_data(as_text=True)
         assert 'Results (40 matches)' in page
