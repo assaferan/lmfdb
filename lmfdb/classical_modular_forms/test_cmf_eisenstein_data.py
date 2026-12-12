@@ -158,11 +158,11 @@ class EisensteinReferenceSeriesTest(LmfdbTest):
     @staticmethod
     def exact_coefficients(labels):
         r"""
-        The constant term and `a_1, \dots, a_{100}` of rational newforms, from mf_hecke_nf_eis.
+        The constant term and `a_1, \dots, a_{100}` of rational newforms, from mf_hecke_nf.
         """
         from sage.all import QQ
         res = {}
-        for r in db.mf_hecke_nf_eis.search({'label': {'$in': sorted(labels)}}, ['label', 'a0_num', 'a0_denom', 'an']):
+        for r in db.mf_hecke_nf.search({'label': {'$in': sorted(labels)}}, ['label', 'a0_num', 'a0_denom', 'an']):
             assert len(r['a0_num']) == 1 and all(len(a) == 1 for a in r['an']), r['label']
             res[r['label']] = (QQ(r['a0_num'][0]) / QQ(r['a0_denom']), [QQ(a[0]) for a in r['an']])
         return res
@@ -172,7 +172,7 @@ class EisensteinReferenceSeriesTest(LmfdbTest):
         Every Eisenstein newform of level 1 is `E_k`, with `a_0 = -B_k/2k` and `a_n = \sigma_{k-1}(n)`.
         """
         from sage.all import bernoulli, sigma
-        forms = {f['label']: f['weight'] for f in db.mf_newforms_eis.search({'level': 1, 'is_cuspidal': False}, ['label', 'weight'])}
+        forms = {f['label']: f['weight'] for f in db.mf_newforms.search({'level': 1, 'is_cuspidal': False}, ['label', 'weight'])}
         assert sorted(forms.values()) == list(range(4, 63, 2))
         coeffs = self.exact_coefficients(forms)
         assert len(coeffs) == len(forms)
@@ -192,7 +192,7 @@ class EisensteinReferenceSeriesTest(LmfdbTest):
         `a_n = \sigma_1(n) - p\sigma_1(n/p)`.
         """
         from sage.all import sigma
-        forms = {f['label']: f['level'] for f in db.mf_newforms_eis.search(
+        forms = {f['label']: f['level'] for f in db.mf_newforms.search(
             {'weight': 2, 'is_cuspidal': False, 'related_objects': ['Character/Dirichlet/1/a', 'Character/Dirichlet/1/a']}, ['label', 'level'])}
         assert sorted(forms.values()) == list(prime_range(1000))
         coeffs = self.exact_coefficients(forms)
