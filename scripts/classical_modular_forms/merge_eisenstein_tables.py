@@ -28,7 +28,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(here, "..", ".."))
 from lmfdb import db  # noqa: E402
 from psycodict.utils import DelayCommit  # noqa: E402
-from psycopg2.sql import SQL, Identifier  # noqa: E402
+from psycopg.sql import SQL, Identifier  # noqa: E402
 
 TABLES = ["mf_newforms", "mf_newspaces", "mf_gamma1", "mf_hecke_nf",
           "mf_hecke_cc", "mf_hecke_traces", "mf_hecke_lpolys"]
