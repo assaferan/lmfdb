@@ -40,6 +40,26 @@ INT_RE = re.compile("^[0-9]*$")
 POSINT_RE = re.compile("^[1-9][0-9]*$")
 ALPHA_RE = re.compile("^[a-z]+$")
 ALPHACAP_RE = re.compile("^[A-Z]+$")
+# a newform label (and an embedded newform label) from before the type was put in the labels
+# (2026-12): 2.K.61.3.0.a.a is now 2.K.61.3.0.G.a.a; the table smf_old_labels maps the old to the new
+OLD_NEWFORM_LABEL_RE = re.compile(r"^(?P<label>[0-9]+\.[A-Z]+\.[0-9]+(\.[0-9]+)+\.[a-z]+\.[a-z]+)(?P<emb>\.[0-9]+\.[0-9]+)?$")
+
+def new_newform_label(old_label):
+    """The current label of the newform whose label was old_label before the relabel by type, or None."""
+    if 'smf_old_labels' not in db.tablenames:
+        return None
+    return db.smf_old_labels.lookup(old_label, 'label')
+
+def redirect_old_label(label, endpoint):
+    """A permanent redirect to endpoint with the current label, if label is an old newform label
+    (or an old embedded newform label) that smf_old_labels knows; else None."""
+    m = OLD_NEWFORM_LABEL_RE.match(label)
+    if m is None:
+        return None
+    new = new_newform_label(m.group('label'))
+    if new is None:
+        return None
+    return redirect(url_for(endpoint, label=new + (m.group('emb') or '')), 301)
 
 _curdir = os.path.dirname(os.path.abspath(__file__))
 
@@ -431,6 +451,9 @@ def render_full_gamma1_space_webpage(label):
 @smf_page.route("/data/<label>")
 def mf_data(label):
     # print("routed to mf_data")
+    old = redirect_old_label(label, "smf.mf_data")
+    if old is not None:
+        return old
     slabel = label.split(".")
     d = parse_smf_label(label) or {}
     if 'conrey_index' in d:
@@ -583,6 +606,11 @@ def by_url_type_space_label(degree, family, level, weight, aut_type, char_orbit_
     valid_weight = check_valid_weight(weight, degree)
     if not valid_weight[0]:
         return abort(404, valid_weight[1])
+    if aut_type not in AUT_TYPES and ALPHA_RE.match(aut_type) and ALPHA_RE.match(char_orbit_label):
+        # the URL of a newform from before the type was in the labels: .../3.0/a/a/
+        new = new_newform_label(".".join(map(str, [degree, family, level, weight, aut_type, char_orbit_label])))
+        if new is not None:
+            return redirect(url_for_label(new), 301)
     if aut_type not in AUT_TYPES or not ALPHA_RE.match(char_orbit_label):
         return abort(404, "Invalid label: a newform label has the automorphic type before the character orbit, e.g. 2.K.61.3.0.G.a.a")
     label = ".".join(map(str, [degree, family, level, weight, char_orbit_label]))
@@ -614,7 +642,11 @@ def url_for_label(label):
 
     d = parse_smf_label(label)
     if d is None:
-        raise ValueError("Invalid label")
+        m = OLD_NEWFORM_LABEL_RE.match(label)
+        new = new_newform_label(m.group('label')) if m else None
+        if new is None:
+            raise ValueError("Invalid label")
+        return url_for_label(new)
     if 'weight' in d and d['weight'].count('.') >= int(d['degree']):
         raise ValueError("Invalid label")
     # an embedded newform: its newform orbit (no pages for embeddings yet)
@@ -701,26 +733,41 @@ def jump_box(info):
 @smf_page.route("/download_qexp/<label>")
 def download_qexp(label):
     # print("routed to download_qexp")
+    old = redirect_old_label(label, "smf.download_qexp")
+    if old is not None:
+        return old
     return SMF_download().download_qexp(label, lang='sage')
 
 @smf_page.route("/download_traces/<label>")
 def download_traces(label):
     # print("routed to download_traces")
+    old = redirect_old_label(label, "smf.download_traces")
+    if old is not None:
+        return old
     return SMF_download().download_traces(label)
 
 @smf_page.route("/download_newform_to_magma/<label>")
 def download_newform_to_magma(label):
     # print("routed to download_newform_to_magma")
+    old = redirect_old_label(label, "smf.download_newform_to_magma")
+    if old is not None:
+        return old
     return SMF_download().download_newform_to_magma(label)
 
 @smf_page.route("/download_newform/<label>")
 def download_newform(label):
     # print("routed to download_newform")
+    old = redirect_old_label(label, "smf.download_newform")
+    if old is not None:
+        return old
     return SMF_download().download_newform(label)
 
 @smf_page.route("/download_embedded_newform/<label>")
 def download_embedded_newform(label):
     # print("routed to download_embedded_newform")
+    old = redirect_old_label(label, "smf.download_embedded_newform")
+    if old is not None:
+        return old
     return SMF_download().download_embedding(label)
 
 

@@ -167,6 +167,25 @@ class SmfTest(LmfdbTest):
         self.need_forms("2.S.1.4.8.Q.a.a")
         self.check("2/S/1/4.8/Q/a/a/", "Newform orbit 2.S.1.4.8.Q.a.a")
 
+    def test_old_labels(self):
+        """
+        The labels from before the type was in them redirect to the current ones: newform pages,
+        the jump box, data and download pages, and L-function pages
+        """
+        self.need_forms("2.K.61.3.0.G.a.a")
+        if "smf_old_labels" not in db.tablenames or db.smf_old_labels.lookup("2.K.61.3.0.a.a", "label") != "2.K.61.3.0.G.a.a":
+            self.skipTest("smf_old_labels not on devmirror")
+        for old, new in [("/ModularForm/GSp/Q/2/K/61/3.0/a/a/", "/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/"),
+                         ("/ModularForm/GSp/Q/?jump=2.K.61.3.0.a.a", "/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/"),
+                         ("/ModularForm/GSp/Q/data/2.K.61.3.0.a.a", "/ModularForm/GSp/Q/data/2.K.61.3.0.G.a.a"),
+                         ("/ModularForm/GSp/Q/download_traces/2.K.61.3.0.a.a", "/ModularForm/GSp/Q/download_traces/2.K.61.3.0.G.a.a"),
+                         ("/L/ModularForm/GSp/Q/2/K/61/3.0/a/a/", "/L/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/")]:
+            r = self.tc.get(old, follow_redirects=False)
+            assert r.status_code == 301, (old, r.status_code)
+            assert r.headers["Location"].endswith(new), (old, r.headers["Location"])
+        # an old label that names no newform is still not found
+        assert self.tc.get("/ModularForm/GSp/Q/2/K/61/3.0/a/zz/").status_code == 404
+
     def test_space_pages(self):
         """
         Test newspace pages, including the dimension and decomposition tables
