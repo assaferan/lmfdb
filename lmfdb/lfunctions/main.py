@@ -1112,12 +1112,25 @@ def l_function_maass_gln_page(group, level, char, R, ap_id):
 
 
 # L-function of Siegel modular form    #########################################
-@l_function_page.route("/ModularForm/GSp/Q/<int:degree>/<family>/<int:level>/<weight>/<char_orbit_label>/<hecke_orbit>/")
+@l_function_page.route("/ModularForm/GSp/Q/<int:degree>/<family>/<int:level>/<weight>/<aut_type>/<char_orbit_label>/<hecke_orbit>/")
 @label_redirect_wrapper
-def l_function_smf_page(degree, family, level, weight, char_orbit_label, hecke_orbit):
+def l_function_smf_page(degree, family, level, weight, aut_type, char_orbit_label, hecke_orbit):
     # if it passed the label_redirect_wrapper, then the url is not in the database
-    label = '.'.join(map(str, [degree, family, level, weight, char_orbit_label, hecke_orbit]))
+    label = '.'.join(map(str, [degree, family, level, weight, aut_type, char_orbit_label, hecke_orbit]))
     return abort(404, "L-function for Siegel modular form %s not found" % label)
+
+
+# the URL from before the type was in the Siegel newform labels (2026-12): .../2/K/61/3.0/a/a/
+@l_function_page.route("/ModularForm/GSp/Q/<int:degree>/<family>/<int:level>/<weight>/<char_orbit_label>/<hecke_orbit>/")
+def l_function_smf_old_page(degree, family, level, weight, char_orbit_label, hecke_orbit):
+    from lmfdb.siegel_modular_forms.siegel_modular_form import new_newform_label
+    old = '.'.join(map(str, [degree, family, level, weight, char_orbit_label, hecke_orbit]))
+    new = new_newform_label(old)
+    if new is None:
+        return abort(404, "L-function for Siegel modular form %s not found" % old)
+    d = new.split('.')
+    return redirect(url_for('.l_function_smf_page', degree=d[0], family=d[1], level=d[2], weight='.'.join(d[3:-3]),
+                            aut_type=d[-3], char_orbit_label=d[-2], hecke_orbit=d[-1]), 301)
 
 
 # L-function of Number field    ################################################

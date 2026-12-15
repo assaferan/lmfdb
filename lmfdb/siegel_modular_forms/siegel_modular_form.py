@@ -26,7 +26,7 @@ from lmfdb.utils.interesting import interesting_knowls
 from lmfdb.utils.search_columns import SearchColumns, LinkCol, MathCol, ProcessedCol, MultiProcessedCol, ColGroup, SpacerCol
 from lmfdb.api import datapage
 from lmfdb.siegel_modular_forms.web_newform import (
-    WebNewform, LABEL_RE,
+    WebNewform, LABEL_RE, AUT_TYPES, parse_smf_label,
     cyc_display, field_display_gen)
 from lmfdb.siegel_modular_forms import smf_page
 from lmfdb.siegel_modular_forms.web_space import (
@@ -40,6 +40,26 @@ INT_RE = re.compile("^[0-9]*$")
 POSINT_RE = re.compile("^[1-9][0-9]*$")
 ALPHA_RE = re.compile("^[a-z]+$")
 ALPHACAP_RE = re.compile("^[A-Z]+$")
+# a newform label (and an embedded newform label) from before the type was put in the labels
+# (2026-12): 2.K.61.3.0.a.a is now 2.K.61.3.0.G.a.a; the table smf_old_labels maps the old to the new
+OLD_NEWFORM_LABEL_RE = re.compile(r"^(?P<label>[0-9]+\.[A-Z]+\.[0-9]+(\.[0-9]+)+\.[a-z]+\.[a-z]+)(?P<emb>\.[0-9]+\.[0-9]+)?$")
+
+def new_newform_label(old_label):
+    """The current label of the newform whose label was old_label before the relabel by type, or None."""
+    if 'smf_old_labels' not in db.tablenames:
+        return None
+    return db.smf_old_labels.lookup(old_label, 'label')
+
+def redirect_old_label(label, endpoint):
+    """A permanent redirect to endpoint with the current label, if label is an old newform label
+    (or an old embedded newform label) that smf_old_labels knows; else None."""
+    m = OLD_NEWFORM_LABEL_RE.match(label)
+    if m is None:
+        return None
+    new = new_newform_label(m.group('label'))
+    if new is None:
+        return None
+    return redirect(url_for(endpoint, label=new + (m.group('emb') or '')), 301)
 
 _curdir = os.path.dirname(os.path.abspath(__file__))
 
@@ -390,9 +410,11 @@ def render_embedded_newform_webpage(newform_label, embedding_label):
                            friends=newform.friends,
                            KNOWL_ID="mf.siegel.%s" % label)
 
-def render_space_webpage(label):
+def render_space_webpage(label, aut_type=None):
     try:
         space = WebNewformSpace.by_label(label)
+        if aut_type is not None:
+            space.restrict_to_type(aut_type)
     except (TypeError,KeyError,ValueError) as err:
         return abort(404, err.args)
     info = {'results':space.newforms, # so we can reuse search result code
@@ -429,11 +451,15 @@ def render_full_gamma1_space_webpage(label):
 @smf_page.route("/data/<label>")
 def mf_data(label):
     # print("routed to mf_data")
+    old = redirect_old_label(label, "smf.mf_data")
+    if old is not None:
+        return old
     slabel = label.split(".")
-    if (len(slabel) >= 8) and (slabel[-4][0].isalpha()):
+    d = parse_smf_label(label) or {}
+    if 'conrey_index' in d:
         emb_label = label
         form_label = ".".join(slabel[:-2])
-        space_label = ".".join(slabel[:-3])
+        space_label = ".".join(slabel[:-5] + slabel[-4:-3])
         ocode = db.smf_newforms.lookup(form_label, "hecke_orbit_code")
         if ocode is None:
             return abort(404, f"{label} not in database")
@@ -441,9 +467,9 @@ def mf_data(label):
         labels = [form_label, emb_label, space_label, ocode, ocode]
         label_cols = ["label", "label", "label", "hecke_orbit_code", "hecke_orbit_code"]
         title = f"Embedded newform data - {label}"
-    elif (len(slabel) >= 6) and (slabel[-2][0].isalpha()):
+    elif 'hecke_orbit' in d:
         form_label = label
-        space_label = ".".join(slabel[:-1])
+        space_label = ".".join(slabel[:-3] + slabel[-2:-1])
         ocode = db.smf_newforms.lookup(form_label, "hecke_orbit_code")
         if ocode is None:
             return abort(404, f"{label} not in database")
@@ -451,7 +477,9 @@ def mf_data(label):
         labels = [form_label, form_label, space_label, ocode, ocode]
         label_cols = ["label", "label", "label", "hecke_orbit_code", "hecke_orbit_code"]
         title = f"Newform data - {label}"
-    elif (len(slabel) >= 5) and (slabel[-2][0].isdigit()):
+    elif 'char_orbit_label' in d:
+        if 'aut_type' in d:
+            label = ".".join(slabel[:-2] + slabel[-1:])
 #        ocode = db.smf_newspaces.lookup(label, "hecke_orbit_code")
 #        if ocode is None:
 #            return abort(404, f"{label} not in database")
@@ -572,25 +600,29 @@ def by_url_space_label(degree, family, level, weight, char_orbit_label):
     label = ".".join([str(w) for w in [degree, family, level, weight, char_orbit_label]])
     return render_space_webpage(label)
 
-@smf_page.route("/<int:degree>/<family>/<int:level>/<weight>/<char_orbit_label>/<hecke_orbit>/")
-def by_url_newform_label(degree, family, level, weight, char_orbit_label, hecke_orbit):
-    # print("routed to by_url_newform_label")
+# The newspace of one automorphic type, e.g. /2/K/61/3.0/G/a/ (label 2.K.61.3.0.G.a)
+@smf_page.route("/<int:degree>/<family>/<int:level>/<weight>/<aut_type>/<char_orbit_label>/")
+def by_url_type_space_label(degree, family, level, weight, aut_type, char_orbit_label):
     valid_weight = check_valid_weight(weight, degree)
     if not valid_weight[0]:
         return abort(404, valid_weight[1])
-    label = ".".join(map(str, [degree, family, level, weight, char_orbit_label, hecke_orbit]))
-    return render_newform_webpage(label)
+    if aut_type not in AUT_TYPES and ALPHA_RE.match(aut_type) and ALPHA_RE.match(char_orbit_label):
+        # the URL of a newform from before the type was in the labels: .../3.0/a/a/
+        new = new_newform_label(".".join(map(str, [degree, family, level, weight, aut_type, char_orbit_label])))
+        if new is not None:
+            return redirect(url_for_label(new), 301)
+    if aut_type not in AUT_TYPES or not ALPHA_RE.match(char_orbit_label):
+        return abort(404, "Invalid label: a newform label has the automorphic type before the character orbit, e.g. 2.K.61.3.0.G.a.a")
+    label = ".".join(map(str, [degree, family, level, weight, char_orbit_label]))
+    return render_space_webpage(label, aut_type)
 
-# Utility redirect for bread and links from embedding table
-@smf_page.route("/<int:degree>/<family>/<int:level>/<int:weight>/<char_orbit_label>/<hecke_orbit>/<embedding_label>/")
-def by_url_newform_conrey5(degree, family, level, weight, char_orbit_label, hecke_orbit, embedding_label):
-    # print("routed to by_url_newform_conrey5")
-    if embedding_label.count('.') != 1:
-        return abort(404, "Invalid embedding label: periods")
-    conrey_index, embedding = embedding_label.split('.')
-    if not (conrey_index.isdigit() and embedding.isdigit()):
-        return abort(404, "Invalid embedding label: not integers")
-    return redirect(url_for("smf.by_url_embedded_newform_label", level=level, weight=weight, char_orbit_label=char_orbit_label, hecke_orbit=hecke_orbit, conrey_index=conrey_index, embedding=embedding), code=301)
+@smf_page.route("/<int:degree>/<family>/<int:level>/<weight>/<aut_type>/<char_orbit_label>/<hecke_orbit>/")
+def by_url_newform_label(degree, family, level, weight, aut_type, char_orbit_label, hecke_orbit):
+    valid_weight = check_valid_weight(weight, degree)
+    if not valid_weight[0]:
+        return abort(404, valid_weight[1])
+    label = ".".join(map(str, [degree, family, level, weight, aut_type, char_orbit_label, hecke_orbit]))
+    return render_newform_webpage(label)
 
 # Embedded modular form
 @smf_page.route("/<int:level>/<int:weight>/<char_orbit_label>/<hecke_orbit>/<int:conrey_index>/<int:embedding>/")
@@ -608,42 +640,33 @@ def url_for_label(label):
     if not label:
         return abort(404, "Invalid label")
 
-    slabel = label.split(".")
-    if (len(slabel) >= 8) and (slabel[-4].isalpha()):
-        func = "smf.by_url_embedded_newform_label"
-    elif (len(slabel) >= 6) and (slabel[-2].isalpha()):
+    d = parse_smf_label(label)
+    if d is None:
+        m = OLD_NEWFORM_LABEL_RE.match(label)
+        new = new_newform_label(m.group('label')) if m else None
+        if new is None:
+            raise ValueError("Invalid label")
+        return url_for_label(new)
+    if 'weight' in d and d['weight'].count('.') >= int(d['degree']):
+        raise ValueError("Invalid label")
+    # an embedded newform: its newform orbit (no pages for embeddings yet)
+    for key in ('conrey_index', 'embedding'):
+        d.pop(key, None)
+    if 'hecke_orbit' in d:
         func = "smf.by_url_newform_label"
-    elif (len(slabel) >= 5) and (slabel[-1].isalpha()):
+    elif 'aut_type' in d:
+        func = "smf.by_url_type_space_label"
+    elif 'char_orbit_label' in d:
         func = "smf.by_url_space_label"
-    elif (len(slabel) >= 4) and (slabel[-1].isdigit()):
+    elif 'weight' in d:
         func = "smf.by_url_full_space_label"
-    elif len(slabel) == 3:
+    elif 'level' in d:
         func = "smf.by_url_level"
-    elif len(slabel) == 2:
-        func = "smf.by_url_family"
-    elif len(slabel) == 1:
-        func = "smf.by_url_degree"
+    elif 'family' in d:
+        func = "smf.by_url_family_label"
     else:
-        return abort(404, "Invalid label")
-    keys = ['degree', 'family', 'level', 'weight', 'char_orbit_label', 'hecke_orbit', 'conrey_index', 'embedding']
-    if not POSINT_RE.match(slabel[0]):
-        raise ValueError("Invalid label")
-    keytypes_start = [POSINT_RE, ALPHACAP_RE, POSINT_RE]
-    keytypes_end = [ALPHA_RE, ALPHA_RE, POSINT_RE, POSINT_RE]
-    if len(keytypes_start)+len(keytypes_end)+int(slabel[0]) < len(slabel):
-        raise ValueError("Invalid label")
-    for i in range (len(keytypes_start)):
-        if not keytypes_start[i].match(slabel[i]):
-            raise ValueError("Invalid label")
-    idx = len(keytypes_start)
-    while ((idx < len(slabel)) and INT_RE.match(slabel[idx])):
-        idx += 1
-    for i in range (len(slabel)-idx):
-        if not keytypes_end[i].match(slabel[i+idx]):
-            raise ValueError("Invalid label")
-    slabel = slabel[:len(keytypes_start)] + ['.'.join(slabel[len(keytypes_start):idx])] + slabel[idx:]
-    kwds = {keys[i]: val for i, val in enumerate(slabel)}
-    return url_for(func, **kwds)
+        func = "smf.by_url_degree"
+    return url_for(func, **d)
 
 def jump_box(info):
     jump = info.pop("jump").strip()
@@ -710,26 +733,41 @@ def jump_box(info):
 @smf_page.route("/download_qexp/<label>")
 def download_qexp(label):
     # print("routed to download_qexp")
+    old = redirect_old_label(label, "smf.download_qexp")
+    if old is not None:
+        return old
     return SMF_download().download_qexp(label, lang='sage')
 
 @smf_page.route("/download_traces/<label>")
 def download_traces(label):
     # print("routed to download_traces")
+    old = redirect_old_label(label, "smf.download_traces")
+    if old is not None:
+        return old
     return SMF_download().download_traces(label)
 
 @smf_page.route("/download_newform_to_magma/<label>")
 def download_newform_to_magma(label):
     # print("routed to download_newform_to_magma")
+    old = redirect_old_label(label, "smf.download_newform_to_magma")
+    if old is not None:
+        return old
     return SMF_download().download_newform_to_magma(label)
 
 @smf_page.route("/download_newform/<label>")
 def download_newform(label):
     # print("routed to download_newform")
+    old = redirect_old_label(label, "smf.download_newform")
+    if old is not None:
+        return old
     return SMF_download().download_newform(label)
 
 @smf_page.route("/download_embedded_newform/<label>")
 def download_embedded_newform(label):
     # print("routed to download_embedded_newform")
+    old = redirect_old_label(label, "smf.download_embedded_newform")
+    if old is not None:
+        return old
     return SMF_download().download_embedding(label)
 
 
@@ -1597,7 +1635,7 @@ class SMFSearchArray(SearchArray):
              'Spaces': _sort_spaces,
              'SpaceTraces': _sort_spaces}
     jump_example="2.S.1.12.0.a"
-    jump_egspan="e.g. 2.S.1.12.0.a.a or 2.S.1.12.0.a"
+    jump_egspan="e.g. 2.S.1.12.0.F.a.a or 2.S.1.12.0.a"
     jump_knowl="mf.siegel.search_input"
     jump_prompt="Label"
     null_column_explanations = { # No need to display warnings for these

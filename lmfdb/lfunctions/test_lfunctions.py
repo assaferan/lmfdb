@@ -555,9 +555,9 @@ class LfunctionTest(LmfdbTest):
         # L-functions of Siegel paramodular newforms (instance type SMF)
         from lmfdb import db
         from lmfdb.utils import name_and_object_from_url
-        assert name_and_object_from_url('ModularForm/GSp/Q/2/K/61/3.0/a/a')[0] == 'Siegel modular form 2.K.61.3.0.a.a'
+        assert name_and_object_from_url('ModularForm/GSp/Q/2/K/61/3.0/G/a/a')[0] == 'Siegel modular form 2.K.61.3.0.G.a.a'
         # an unknown url is a 404, not a server error
-        L = self.tc.get('/L/ModularForm/GSp/Q/2/K/61/3.0/a/zz/')
+        L = self.tc.get('/L/ModularForm/GSp/Q/2/K/61/3.0/G/a/zz/')
         assert L.status_code == 404
         # searching by origin works with or without the column is_instance_SMF
         L = self.tc.get('/L/?origin=SMF')
