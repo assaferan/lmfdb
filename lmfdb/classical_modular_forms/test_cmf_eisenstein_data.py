@@ -309,7 +309,7 @@ class EisensteinTraceHashTest(LmfdbTest):
         The trace hash set by the jump box stays in the refine form, so that the next
         page, sorting and refined searches keep it.
         """
-        h = db.mf_newforms_eis.lookup('2.2.E.a.a', 'trace_hash')
+        h = db.mf_newforms.lookup('2.2.E.a.a', 'trace_hash')
         page = self.tc.get('/ModularForm/GL2/Q/holomorphic/?trace_hash=%d&is_cuspidal=no' % h).get_data(as_text=True)
         assert 'name="trace_hash"' in page and 'value="%d"' % h in page
         page = self.tc.get('/ModularForm/GL2/Q/holomorphic/?trace_hash=%d&is_cuspidal=no&start=50' % h).get_data(as_text=True)
