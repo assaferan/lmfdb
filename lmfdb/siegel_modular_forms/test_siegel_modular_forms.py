@@ -1580,7 +1580,7 @@ class SmfTest(LmfdbTest):
         assert code == 200 and "level=1" in url and "54" in url, url
         # degree 4: the Ikeda lift if it is in the database, else the search of degree 4 (weight 16 is not)
         url, code = final(B + "Sp8Z.10_Ikeda")
-        assert code == 200 and (url.startswith(B + "4/K/1/10.0/a/") or "degree=4" in url), url
+        assert code == 200 and (url.startswith(B + "4/K/1/10.0/I/a/") or "degree=4" in url), url
         url, code = final(B + "Sp8Z.16_Ikeda")
         assert code == 200 and url.rstrip('/') == B.rstrip('/'), url
         url, code = final(B + "Sp8Z")
@@ -2469,7 +2469,7 @@ class SmfHigherDegreeTest(LmfdbTest):
         self.need_higher_degree()
         for f in db.smf_newforms.search({'degree': {'$gt': 2}}, ['label', 'degree', 'weight', 'aut_rep_type', 'arthur_parameter']):
             n, k = f['degree'], f['weight'][0]
-            url = "%d/K/1/%d.0/a/%s/" % (n, k, f['label'].split('.')[-1])
+            url = "%d/K/1/%d.0/%s/a/%s/" % (n, k, f['aut_rep_type'], f['label'].split('.')[-1])
             data = self.check(url, ["Newform orbit %s" % f['label'], "Degree", "Hecke eigenvalues",
                                     {'I': "Ikeda lift", 'M': "Miyawaki lift"}[f['aut_rep_type']]])
             for absent in ["Sato-Tate group", "Satake parameters", "Fourier coefficients", "Standard L-function"]:
