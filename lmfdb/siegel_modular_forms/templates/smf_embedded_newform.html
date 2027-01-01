@@ -16,7 +16,7 @@
 {% set evs = newform.display_embedded_eigenvalues(prec=info.emb_prec) %}
 {% if evs %}
 <h2 id="embedded_eigenvalues">Normalized {{ KNOWL('mf.siegel.embeddings', title='Hecke eigenvalues') }}</h2>
-<p>\( \iota(\lambda_p)/p^{w/2} \) and \( \iota(\lambda_{p^2})/p^{w} \), with \( w = {{ w }} \). The exact eigenvalues, where known, are on the page of the <a href="{{ url_for('smf.by_url_newform_label', degree=newform.degree, family=newform.family, level=newform.level, weight=newform.weight|join('.'), char_orbit_label=newform.char_orbit_label, hecke_orbit=newform.hecke_orbit_label) }}">newform orbit</a>.</p>
+<p>\( \iota(\lambda_p)/p^{w/2} \) and \( \iota(\lambda_{p^2})/p^{w} \), with \( w = {{ w }} \). The exact eigenvalues, where known, are on the page of the <a href="{{ url_for('smf.by_url_newform_label', degree=newform.degree, family=newform.family, level=newform.level, weight=newform.weight|join('.'), aut_type=newform.aut_rep_type, char_orbit_label=newform.char_orbit_label, hecke_orbit=newform.hecke_orbit_label) }}">newform orbit</a>.</p>
 {{ evs | safe }}
 {% endif %}
 

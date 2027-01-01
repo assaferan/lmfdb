@@ -181,9 +181,9 @@ def resolve_sample(key):
 
 
 def label_url(label):
-    g, F, N, k, j, c, x = label.split('.')
+    g, F, N, k, j, T, c, x = label.split('.')
     return url_for('smf.by_url_newform_label', degree=int(g), family=F, level=int(N),
-                   weight=k + '.' + j, char_orbit_label=c, hecke_orbit=x)
+                   weight=k + '.' + j, aut_type=T, char_orbit_label=c, hecke_orbit=x)
 
 
 def space_url(N, k, j, degree=2):
@@ -236,9 +236,8 @@ def redirect_lfunction(weight, orbit):
         return redirect_sample('Sp4Z.%s_%s' % (weight, orbit))
     url = label_url(label)
     if db.lfunc_instances.exists({'url': url.strip('/')}):
-        return redirect(url_for('l_functions.l_function_smf_page', **dict(zip(
-            ['degree', 'family', 'level', 'weight', 'char_orbit_label', 'hecke_orbit'],
-            [int(label.split('.')[0]), label.split('.')[1], int(label.split('.')[2]),
-             '.'.join(label.split('.')[3:5])] + label.split('.')[5:]))), 301)
+        g, F, N, k, j, T, c, x = label.split('.')
+        return redirect(url_for('l_functions.l_function_smf_page', degree=int(g), family=F, level=int(N),
+                                weight=k + '.' + j, aut_type=T, char_orbit_label=c, hecke_orbit=x), 301)
     flash_info("The L-function of this Siegel modular form is not in the database yet.")
     return redirect(url, 302)

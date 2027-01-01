@@ -30,7 +30,7 @@ Content of the old tests that is NOT recoverable on the new pages
    384425457).  Scalar level-1 data now stops at weight 20; the same
    eigenvalue formula is asserted at weight 12 in test_eisenstein_series.
  * Sp4Z.18_Maass eigenvalue "-144a + 135840" (= 135768 - b with
-   b = 72*sqrt(2356201)): the newform 2.S.1.18.0.a.c exists (its defining
+   b = 72*sqrt(2356201)): the newform 2.S.1.18.0.P.a.a exists (its defining
    polynomial x^2 - x - 589050 is asserted below), but smf_hecke_nf stores
    its lambda_2 as 135768 + 196607*b, i.e. the Eisenstein summand
    2^16 + 2^17 = 196608 was added to BOTH coordinates instead of only the
@@ -181,17 +181,17 @@ class SmfTest(LmfdbTest):
         weights, all three families, and dimension larger than 1
         """
         # Siegel family (Sp(4,Z)), scalar weight 12
-        self.need_forms("2.S.1.12.0.a.a")
-        self.check("2/S/1/12.0/a/a/", [
-            "Newform orbit 2.S.1.12.0.a.a",
+        self.need_forms("2.S.1.12.0.F.a.a")
+        self.check("2/S/1/12.0/F/a/a/", [
+            "Newform orbit 2.S.1.12.0.F.a.a",
             "Newspace parameters",
             "Newform invariants",
             "(12, 0)",
         ])
         # principal family, vector-valued weight (2,12), Yoshida lift
-        self.need_forms("2.P.2.2.12.a.a")
-        self.check("2/P/2/2.12/a/a/", [
-            "Newform orbit 2.P.2.2.12.a.a",
+        self.need_forms("2.P.2.2.12.Y.a.a")
+        self.check("2/P/2/2.12/Y/a/a/", [
+            "Newform orbit 2.P.2.2.12.Y.a.a",
             "principal",
             "(2, 12)",
             "Automorphic type",
@@ -199,19 +199,120 @@ class SmfTest(LmfdbTest):
             "53460",  # coefficient of 5^{-s} in the spin L-series
         ])
         # paramodular family
-        self.need_forms("2.K.568.3.0.a.c")
-        self.check("2/K/568/3.0/a/c/", [
-            "Newform orbit 2.K.568.3.0.a.c",
+        self.need_forms("2.K.568.3.0.G.a.b")
+        self.check("2/K/568/3.0/G/a/b/", [
+            "Newform orbit 2.K.568.3.0.G.a.b",
             "paramodular",
             "568 = 2^{3} \\cdot 71",
             "General type (G)",
         ])
         # dimension 2 form
-        self.need_forms("2.K.1.4.20.a.a")
-        self.check("2/K/1/4.20/a/a/", ["Newform orbit 2.K.1.4.20.a.a", "Dimension"])
+        self.need_forms("2.K.1.4.20.Q.a.a")
+        self.check("2/K/1/4.20/Q/a/a/", ["Newform orbit 2.K.1.4.20.Q.a.a", "Dimension"])
         # vector-valued Siegel family form
-        self.need_forms("2.S.1.4.8.a.a")
-        self.check("2/S/1/4.8/a/a/", "Newform orbit 2.S.1.4.8.a.a")
+        self.need_forms("2.S.1.4.8.Q.a.a")
+        self.check("2/S/1/4.8/Q/a/a/", "Newform orbit 2.S.1.4.8.Q.a.a")
+
+    def test_type_labels_units(self):
+        """
+        The labels with the type (no database data needed): parsing, the codes and their types,
+        the newspace of a newform, and the URLs of every kind of label
+        """
+        from lmfdb.siegel_modular_forms.web_newform import (
+            AUT_TYPES, parse_smf_label, encode_hecke_orbit, decode_hecke_orbit, newform_space_label, LABEL_RE)
+        from lmfdb.siegel_modular_forms.siegel_modular_form import url_for_label
+        assert AUT_TYPES == ('G', 'Y', 'P', 'Q', 'F', 'I', 'M')
+        assert parse_smf_label("2.K.61.3.0.G.a.b") == {'degree': '2', 'family': 'K', 'level': '61', 'weight': '3.0',
+                                                       'aut_type': 'G', 'char_orbit_label': 'a', 'hecke_orbit': 'b'}
+        assert parse_smf_label("2.K.61.3.0.G.a.b.1.2")['embedding'] == '2'
+        assert parse_smf_label("2.K.61.3.0.G.a") == {'degree': '2', 'family': 'K', 'level': '61', 'weight': '3.0',
+                                                     'aut_type': 'G', 'char_orbit_label': 'a'}
+        # a newform needs a type, a type a character orbit; GY is no type
+        for bad in ["2.K.61.3.0.a.a", "2.K.61.3.0.G", "2.K.61.3.0.GY.a.a", "2.K.61.3.0.X.a.a"]:
+            assert parse_smf_label(bad) is None, bad
+        for label in ["2.K.61.3.0.G.a.a", "2.P.2.10.12.Y.a.b", "2.S.1.12.0.F.a.a", "3.K.1.12.0.M.a.a", "4.K.1.8.0.I.a.a"]:
+            assert LABEL_RE.match(label), label
+            code = encode_hecke_orbit(label)
+            assert decode_hecke_orbit(code) == label, label
+            assert (code >> 4) % 16 == AUT_TYPES.index(label.split('.')[5]) + 1
+        # smf_lmfdb common_populate.make_orbit_code(2, 'K', 61, 3, 0, 1, 1, 'G')
+        assert encode_hecke_orbit("2.K.61.3.0.G.a.a") == 12888918802
+        try:
+            decode_hecke_orbit(12888918786)     # the code of 2.K.61.3.0.a.a before the relabel
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("a code without type bits decoded")
+        assert newform_space_label("2.K.61.3.0.G.a.b") == "2.K.61.3.0.a"
+        assert newform_space_label("2.K.61.3.0.G.a.b.1.2") == "2.K.61.3.0.a"
+        with self.app.test_request_context():
+            assert url_for_label("2.K.61.3.0.G.a.b") == "/ModularForm/GSp/Q/2/K/61/3.0/G/a/b/"
+            assert url_for_label("2.K.61.3.0.G.a") == "/ModularForm/GSp/Q/2/K/61/3.0/G/a/"
+            assert url_for_label("2.K.61.3.0.a") == "/ModularForm/GSp/Q/2/K/61/3.0/a/"
+            assert url_for_label("2.K.61.3.0.G.a.b.1.2") == "/ModularForm/GSp/Q/2/K/61/3.0/G/a/b/1/2/"
+            assert url_for_label("4.K.1.8.0.I.a.a") == "/ModularForm/GSp/Q/4/K/1/8.0/I/a/a/"
+
+    def test_old_label_redirects_mocked(self):
+        """
+        The redirects from the old labels, with the lookup in smf_old_labels replaced by a dict
+        (the table exists only after the relabel): every kind of old URL gets a 301 to the new
+        one, an old label the table does not know a 404, and a new-style URL is not redirected
+        """
+        from unittest import mock
+        import lmfdb.siegel_modular_forms.siegel_modular_form as smf
+        old_new = {"2.K.61.3.0.a.a": "2.K.61.3.0.G.a.a", "2.K.101.3.0.a.b": "2.K.101.3.0.P.a.a",
+                   "4.K.1.8.0.a.a": "4.K.1.8.0.I.a.a"}
+        B = "/ModularForm/GSp/Q/"
+        cases = [(B + "2/K/61/3.0/a/a/", B + "2/K/61/3.0/G/a/a/"),
+                 (B + "2/K/101/3.0/a/b/", B + "2/K/101/3.0/P/a/a/"),
+                 (B + "4/K/1/8.0/a/a/", B + "4/K/1/8.0/I/a/a/"),
+                 (B + "2/K/61/3.0/a/a/1/1/", B + "2/K/61/3.0/G/a/a/1/1/"),
+                 (B + "2/K/61/3.0/a/a/1.1/", B + "2/K/61/3.0/G/a/a/1/1/"),
+                 (B + "?jump=2.K.101.3.0.a.b", B + "2/K/101/3.0/P/a/a/"),
+                 (B + "data/2.K.61.3.0.a.a", B + "data/2.K.61.3.0.G.a.a"),
+                 (B + "data/2.K.61.3.0.a.a.1.1", B + "data/2.K.61.3.0.G.a.a.1.1"),
+                 (B + "download_qexp/2.K.101.3.0.a.b", B + "download_qexp/2.K.101.3.0.P.a.a"),
+                 (B + "download_traces/2.K.61.3.0.a.a", B + "download_traces/2.K.61.3.0.G.a.a"),
+                 (B + "download_newform/2.K.61.3.0.a.a", B + "download_newform/2.K.61.3.0.G.a.a"),
+                 (B + "download_newform_to_magma/2.K.61.3.0.a.a", B + "download_newform_to_magma/2.K.61.3.0.G.a.a"),
+                 (B + "download_embedded_newform/2.K.61.3.0.a.a.1.1", B + "download_embedded_newform/2.K.61.3.0.G.a.a.1.1"),
+                 (B + "download_embeddings/2.K.61.3.0.a.a", B + "download_embeddings/2.K.61.3.0.G.a.a"),
+                 (B + "download_satake/2.K.61.3.0.a.a", B + "download_satake/2.K.61.3.0.G.a.a"),
+                 ("/L" + B + "2/K/61/3.0/a/a/", "/L" + B + "2/K/61/3.0/G/a/a/")]
+        with mock.patch.object(smf, "new_newform_label", old_new.get):
+            for old, new in cases:
+                r = self.tc.get(old, follow_redirects=False)
+                assert r.status_code == 301, (old, r.status_code)
+                assert r.headers["Location"].endswith(new), (old, r.headers["Location"])
+            for url in [B + "2/K/61/3.0/a/zz/", B + "2/K/61/3.0/a/zz/1/1/", B + "data/2.K.61.3.0.a.zz",
+                        B + "download_traces/2.K.61.3.0.a.zz", "/L" + B + "2/K/61/3.0/a/zz/"]:
+                r = self.tc.get(url, follow_redirects=False)
+                assert r.status_code == 404, (url, r.status_code)
+            # a jump to an unknown old label is an error message on the browse page
+            r = self.tc.get(B + "?jump=2.K.61.3.0.a.zz", follow_redirects=False)
+            assert r.status_code == 302 and "jump" not in r.headers["Location"], r.headers.get("Location")
+
+    def test_old_labels(self):
+        """
+        The labels from before the type was in them redirect to the current ones: newform pages,
+        the jump box, data and download pages, and L-function pages
+        """
+        self.need_forms("2.K.61.3.0.G.a.a")
+        if "smf_old_labels" not in db.tablenames or db.smf_old_labels.lookup("2.K.61.3.0.a.a", "label") != "2.K.61.3.0.G.a.a":
+            self.skipTest("smf_old_labels not on devmirror")
+        for old, new in [("/ModularForm/GSp/Q/2/K/61/3.0/a/a/", "/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/"),
+                         ("/ModularForm/GSp/Q/?jump=2.K.61.3.0.a.a", "/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/"),
+                         ("/ModularForm/GSp/Q/data/2.K.61.3.0.a.a", "/ModularForm/GSp/Q/data/2.K.61.3.0.G.a.a"),
+                         ("/ModularForm/GSp/Q/download_traces/2.K.61.3.0.a.a", "/ModularForm/GSp/Q/download_traces/2.K.61.3.0.G.a.a"),
+                         ("/L/ModularForm/GSp/Q/2/K/61/3.0/a/a/", "/L/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/"),
+                         ("/ModularForm/GSp/Q/2/K/61/3.0/a/a/1/1/", "/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/1/1/"),
+                         ("/ModularForm/GSp/Q/2/K/61/3.0/a/a/1.1/", "/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/1/1/"),
+                         ("/ModularForm/GSp/Q/download_embeddings/2.K.61.3.0.a.a", "/ModularForm/GSp/Q/download_embeddings/2.K.61.3.0.G.a.a")]:
+            r = self.tc.get(old, follow_redirects=False)
+            assert r.status_code == 301, (old, r.status_code)
+            assert r.headers["Location"].endswith(new), (old, r.headers["Location"])
+        # an old label that names no newform is still not found
+        assert self.tc.get("/ModularForm/GSp/Q/2/K/61/3.0/a/zz/").status_code == 404
 
     def test_space_pages(self):
         """
@@ -226,7 +327,7 @@ class SmfTest(LmfdbTest):
             "General type (G)",
             "Atkin-Lehner",
             "newform subspaces",
-            "2.K.568.3.0.a.a",
+            "2.K.568.3.0.G.a.c",
         ])
         self.need_spaces("2.S.1.12.0.a")
         self.check("2/S/1/12.0/a/", [
@@ -261,11 +362,11 @@ class SmfTest(LmfdbTest):
         """
         Test the newform search results
         """
-        self.need_forms("2.K.568.3.0.a.c")
+        self.need_forms("2.K.568.3.0.G.a.b")
         self.check("?search_type=List&family=K&weight=3&level=568", [
             "Siegel newform search results",
             "Results (",
-            "2.K.568.3.0.a.c",
+            "2.K.568.3.0.G.a.b",
         ])
         self.check("2/", ["Siegel newform search results", "Results ("])
         self.check("2/K/", ["Siegel newform search results", "Results ("])
@@ -353,8 +454,8 @@ class SmfTest(LmfdbTest):
         """
         Test the jump box, including error messages
         """
-        self.need_forms("2.S.1.12.0.a.a")
-        self.check("?jump=2.S.1.12.0.a.a", "Newform orbit 2.S.1.12.0.a.a")
+        self.need_forms("2.S.1.12.0.F.a.a")
+        self.check("?jump=2.S.1.12.0.F.a.a", "Newform orbit 2.S.1.12.0.F.a.a")
         self.check("?jump=2.K.568.3.0.a", "Space of Siegel modular forms of level 568")
         self.check("?jump=maria", "is not a valid newform or space label")
 
@@ -362,7 +463,7 @@ class SmfTest(LmfdbTest):
         """
         Check that missing labels and invalid families give proper errors
         """
-        self.check("?jump=2.K.9999.3.0.a.z", "Newform 2.K.9999.3.0.a.z not found")
+        self.check("?jump=2.K.9999.3.0.G.a.z", "Newform 2.K.9999.3.0.G.a.z not found")
         self.check("2/K/9999/3.0/a/", "Space 2.K.9999.3.0.a not found")
         page = self.tc.get("/ModularForm/GSp/Q/2/X/", follow_redirects=True)
         assert page.status_code == 404
@@ -371,10 +472,10 @@ class SmfTest(LmfdbTest):
         """
         Test the download links that appear on newform and newspace pages
         """
-        self.need_forms("2.P.2.2.12.a.a")
-        self.check("download_traces/2.P.2.2.12.a.a", "[0, 1, 0, -600, 4096, -53460")
-        self.check("download_newform/2.P.2.2.12.a.a", [
-            "Stored data for newform 2.P.2.2.12.a.a",
+        self.need_forms("2.P.2.2.12.Y.a.a")
+        self.check("download_traces/2.P.2.2.12.Y.a.a", "[0, 1, 0, -600, 4096, -53460")
+        self.check("download_newform/2.P.2.2.12.Y.a.a", [
+            "Stored data for newform 2.P.2.2.12.Y.a.a",
             '"analytic_rank_proved"',
         ])
         self.need_spaces("2.K.568.3.0.a")
@@ -388,23 +489,23 @@ class SmfTest(LmfdbTest):
         Fourier coefficients of paramodular newforms of levels 31 (weight 4) and 101 (weight 3,
         dimension 9), on the newform page and in the Sage download
         """
-        self.need_forms("2.K.101.3.0.a.b")
-        if not db.smf_qexp_coeffs.exists({"hecke_orbit_code": db.smf_newforms.lookup("2.K.101.3.0.a.b", "hecke_orbit_code")}):
-            self.skipTest("Fourier coefficients of 2.K.101.3.0.a.b not loaded on devmirror")
-        self.check("2/K/31/4.0/a/a/", ["Fourier coefficients", "[1, -11, 31]", "Fourier coefficients to Sage"])
-        self.check("2/K/101/3.0/a/b/", r"23 - 2 \beta_{1} - 2 \beta_{2} - \beta_{3} - \beta_{4} + 2 \beta_{6}")
-        self.check("download_qexp/2.K.101.3.0.a.b", [
+        self.need_forms("2.K.101.3.0.P.a.a")
+        if not db.smf_qexp_coeffs.exists({"hecke_orbit_code": db.smf_newforms.lookup("2.K.101.3.0.P.a.a", "hecke_orbit_code")}):
+            self.skipTest("Fourier coefficients of 2.K.101.3.0.P.a.a not loaded on devmirror")
+        self.check("2/K/31/4.0/G/a/a/", ["Fourier coefficients", "[1, -11, 31]", "Fourier coefficients to Sage"])
+        self.check("2/K/101/3.0/P/a/a/", r"23 - 2 \beta_{1} - 2 \beta_{2} - \beta_{3} - \beta_{4} + 2 \beta_{6}")
+        self.check("download_qexp/2.K.101.3.0.P.a.a", [
             "fourier_data = [[[1, -20, 101], [23, -2, -2, -1, -1, 0, 2, -3, -3]]",
             "a(T') = (alpha delta - beta gamma)^k a(T), here with k = 3",
         ])
         # an orbit whose Fourier coefficients cannot generate the coefficient ring: they are
         # written in the basis 1, gamma of the larger order O'
-        self.need_forms("2.K.69.3.0.a.b")
-        self.check("2/K/69/3.0/a/b/", [r"of an order \(\mathcal{O}' \supseteq \mathcal{O}\) of index \(2\)", r"\frac{1}{2} + \frac{1}{2} \beta", r"1 - \gamma"])
+        self.need_forms("2.K.69.3.0.P.a.a")
+        self.check("2/K/69/3.0/P/a/a/", [r"of an order \(\mathcal{O}' \supseteq \mathcal{O}\) of index \(2\)", r"\frac{1}{2} + \frac{1}{2} \beta", r"1 - \gamma"])
         # an orbit whose Fourier coefficients generate a non-principal ideal of O'
-        self.need_forms("2.K.109.3.0.a.b")
-        self.check("2/K/109/3.0/a/b/", [r"(not principal)", r"\([\mathcal{O}' : J] = 8\)"])
-        self.check("download_qexp/2.K.109.3.0.a.b", ["least index [O' : J] = 8", "ideal_data = "])
+        self.need_forms("2.K.109.3.0.P.a.a")
+        self.check("2/K/109/3.0/P/a/a/", [r"(not principal)", r"\([\mathcal{O}' : J] = 8\)"])
+        self.check("download_qexp/2.K.109.3.0.P.a.a", ["least index [O' : J] = 8", "ideal_data = "])
 
     def test_fourier_normalization_condition(self):
         """
@@ -421,45 +522,45 @@ class SmfTest(LmfdbTest):
             for kind in ['unconditional', None]:
                 f.fourier_normalization_kind = kind
                 assert f.fourier_normalization_condition() == "", kind
-        # on the newform page, once the column is in the database: 2.K.101.3.0.a.b has a Hecke
-        # field of degree 9 (GRH), 2.K.31.4.0.a.a is rational (unconditional: no line)
+        # on the newform page, once the column is in the database: 2.K.101.3.0.P.a.a has a Hecke
+        # field of degree 9 (GRH), 2.K.31.4.0.G.a.a is rational (unconditional: no line)
         if 'qexp_normalization' not in db.smf_hecke_nf.search_cols:
             self.skipTest("smf_hecke_nf.qexp_normalization not in the database yet")
-        self.need_forms("2.K.101.3.0.a.b")
-        self.need_forms("2.K.31.4.0.a.a")
-        code = db.smf_newforms.lookup("2.K.101.3.0.a.b", "hecke_orbit_code")
+        self.need_forms("2.K.101.3.0.P.a.a")
+        self.need_forms("2.K.31.4.0.G.a.a")
+        code = db.smf_newforms.lookup("2.K.101.3.0.P.a.a", "hecke_orbit_code")
         if not db.smf_qexp_coeffs.exists({"hecke_orbit_code": code}):
-            self.skipTest("Fourier coefficients of 2.K.101.3.0.a.b not loaded")
+            self.skipTest("Fourier coefficients of 2.K.101.3.0.P.a.a not loaded")
         kind = db.smf_hecke_nf.lucky({"hecke_orbit_code": code}, "qexp_normalization")
         if kind != "GRH":
-            self.skipTest("qexp_normalization of 2.K.101.3.0.a.b is %r, not 'GRH'" % kind)
-        self.check("2/K/101/3.0/a/b/", "assumes GRH")
-        self.not_check_args("/ModularForm/GSp/Q/2/K/31/4.0/a/a/", "assumes GRH")
+            self.skipTest("qexp_normalization of 2.K.101.3.0.P.a.a is %r, not 'GRH'" % kind)
+        self.check("2/K/101/3.0/P/a/a/", "assumes GRH")
+        self.not_check_args("/ModularForm/GSp/Q/2/K/31/4.0/G/a/a/", "assumes GRH")
 
     def test_vector_fourier_coefficients(self):
         """
         Fourier coefficients of a vector-valued newform (weight det^3 Sym^2): the coefficients are
         columns of components, with the convention stated, and the download gives the components
         """
-        self.need_forms("2.K.26.3.2.a.a")
-        if not db.smf_qexp_coeffs.exists({"hecke_orbit_code": db.smf_newforms.lookup("2.K.26.3.2.a.a", "hecke_orbit_code")}):
-            self.skipTest("Fourier coefficients of 2.K.26.3.2.a.a not loaded on devmirror")
-        self.check("2/K/26/3.2/a/a/", [
+        self.need_forms("2.K.26.3.2.G.a.a")
+        if not db.smf_qexp_coeffs.exists({"hecke_orbit_code": db.smf_newforms.lookup("2.K.26.3.2.G.a.a", "hecke_orbit_code")}):
+            self.skipTest("Fourier coefficients of 2.K.26.3.2.G.a.a not loaded on devmirror")
+        self.check("2/K/26/3.2/G/a/a/", [
             "Fourier coefficients",
             r"the column of the coefficients of \(x^{2}, xy, y^{2}\)",
             'knowl="mf.siegel.fourier_coefficients.vector_valued"',
             r"\begin{pmatrix} 1 \\ -10 \\ 26 \end{pmatrix}",
         ])
-        self.check("download_qexp/2.K.26.3.2.a.a", [
+        self.check("download_qexp/2.K.26.3.2.G.a.a", [
             "weight = [3, 2]",
             "fourier_data = [[[1, -10, 26], [[1], [-10], [26]]], [[1, -14, 52], [[-1], [26], [-130]]]",
         ])
         # a(T) at forms that are not stored reduced, through the lookup on the page: in the class
         # of [1, -10, 26], the first by a matrix of determinant 1, the second of determinant -1
-        self.check("2/K/26/3.2/a/a/?T=1,42,442", [
+        self.check("2/K/26/3.2/G/a/a/?T=1,42,442", [
             r"\( a([1, 42, 442]) = \begin{pmatrix} 1 \\ 42 \\ 442 \end{pmatrix} \)",
         ])
-        self.check("2/K/26/3.2/a/a/?T=1,10,26", [
+        self.check("2/K/26/3.2/G/a/a/?T=1,10,26", [
             r"\( a([1, 10, 26]) = \begin{pmatrix} -1 \\ -10 \\ -26 \end{pmatrix} \)",
         ])
 
@@ -467,9 +568,9 @@ class SmfTest(LmfdbTest):
         """
         Test the underlying data pages
         """
-        self.need_forms("2.P.2.2.12.a.a")
-        self.check("data/2.P.2.2.12.a.a", [
-            "Newform data - 2.P.2.2.12.a.a",
+        self.need_forms("2.P.2.2.12.Y.a.a")
+        self.check("data/2.P.2.2.12.Y.a.a", [
+            "Newform data - 2.P.2.2.12.Y.a.a",
             "smf_newforms",
             "smf_hecke_nf",
         ])
@@ -511,9 +612,9 @@ class SmfTest(LmfdbTest):
         cusp forms for Sp(4,Z)), which are Saito-Kurokawa lifts of the
         elliptic newforms 1.18.a.a and 1.22.a.a
         """
-        self.need_forms("2.S.1.10.0.a.b")
-        self.check("2/S/1/10.0/a/b/", [
-            "Newform orbit 2.S.1.10.0.a.b",
+        self.need_forms("2.S.1.10.0.P.a.a")
+        self.check("2/S/1/10.0/P/a/a/", [
+            "Newform orbit 2.S.1.10.0.P.a.a",
             "Saito-Kurokawa Lift (P)",
             # lambda_2 = -528 + 2^8 + 2^9, lambda_3 = -4284 + 3^8 + 3^9,
             # lambda_5 = -1025850 + 5^8 + 5^9
@@ -521,9 +622,9 @@ class SmfTest(LmfdbTest):
             "1317900 * 5^{-s}",
             "Modular form 1.18.a.a",
         ])
-        self.need_forms("2.S.1.12.0.a.c")
-        self.check("2/S/1/12.0/a/c/", [
-            "Newform orbit 2.S.1.12.0.a.c",
+        self.need_forms("2.S.1.12.0.P.a.a")
+        self.check("2/S/1/12.0/P/a/a/", [
+            "Newform orbit 2.S.1.12.0.P.a.a",
             "Saito-Kurokawa Lift (P)",
             # lambda_2 = -288 + 2^10 + 2^11, lambda_3 = -128844 + 3^10 + 3^11,
             # lambda_5 = 21640950 + 5^10 + 5^11
@@ -531,7 +632,7 @@ class SmfTest(LmfdbTest):
             "80234700 * 5^{-s}",
             "Modular form 1.22.a.a",
         ])
-        self.check("download_traces/2.S.1.12.0.a.c",
+        self.check("download_traces/2.S.1.12.0.P.a.a",
                    "[0, 1, 2784, 107352, 4441088, 80234700")
 
     def test_eisenstein_series(self):
@@ -541,9 +642,9 @@ class SmfTest(LmfdbTest):
         data): the eigenvalue formula 1 + p^{k-2} + p^{k-1} + p^{2k-3} gave
         35184384671745 for k=24, p=2 and gives 2100225 for k=12, p=2.
         """
-        self.need_forms("2.S.1.12.0.a.a")
-        self.check("2/S/1/12.0/a/a/", [
-            "Newform orbit 2.S.1.12.0.a.a",
+        self.need_forms("2.S.1.12.0.F.a.a")
+        self.check("2/S/1/12.0/F/a/a/", [
+            "Newform orbit 2.S.1.12.0.F.a.a",
             "Siegel-Eisenstein (F)",
             # 1 + 2^10 + 2^11 + 2^21 and 1 + 3^10 + 3^11 + 3^21
             "1 + 2100225 * 2^{-s} + 10460589400 * 3^{-s}",
@@ -557,17 +658,17 @@ class SmfTest(LmfdbTest):
         (Delta) and 1.20.a.a; this recovers the old Sp4Z_2/Sp4Z_j browse
         pages with sharper content
         """
-        self.need_forms("2.S.1.10.2.a.a")
-        self.check("2/S/1/10.2/a/a/", [
-            "Newform orbit 2.S.1.10.2.a.a",
+        self.need_forms("2.S.1.10.2.Q.a.a")
+        self.check("2/S/1/10.2/Q/a/a/", [
+            "Newform orbit 2.S.1.10.2.Q.a.a",
             "Klingen-Eisenstein (Q)",
             # tau(2)(1 + 2^8) = -6168, tau(3)(1 + 3^8) = 1653624
             "1 - 6168 * 2^{-s} + 1653624 * 3^{-s}",
             "Modular form 1.12.a.a",
         ])
-        self.need_forms("2.S.1.10.10.a.a")
-        self.check("2/S/1/10.10/a/a/", [
-            "Newform orbit 2.S.1.10.10.a.a",
+        self.need_forms("2.S.1.10.10.Q.a.a")
+        self.check("2/S/1/10.10/Q/a/a/", [
+            "Newform orbit 2.S.1.10.10.Q.a.a",
             "Klingen-Eisenstein (Q)",
             # a_2(1.20.a.a)(1 + 2^8) = 456*257, a_3(1.20.a.a)(1 + 3^8) = 50652*6562
             "1 + 117192 * 2^{-s} + 332378424 * 3^{-s}",
@@ -582,9 +683,9 @@ class SmfTest(LmfdbTest):
         (Its stored Hecke eigenvalues are not asserted; see the module
         docstring.)
         """
-        self.need_forms("2.S.1.18.0.a.c")
-        self.check("2/S/1/18.0/a/c/", [
-            "Newform orbit 2.S.1.18.0.a.c",
+        self.need_forms("2.S.1.18.0.P.a.a")
+        self.check("2/S/1/18.0/P/a/a/", [
+            "Newform orbit 2.S.1.18.0.P.a.a",
             "(18, 0)",
             "Saito-Kurokawa Lift (P)",
             "x^{2} - x - 589050",
@@ -596,7 +697,7 @@ class SmfTest(LmfdbTest):
         Weight-3 paramodular forms of level 277 (the level emphasized on
         the old Kp browse page): dim S_3(K(277)) = 56 = 33 (Saito-Kurokawa)
         + 23 (general type), with Atkin-Lehner/Fricke split 1/55, and the
-        rational general-type eigenform 2.K.277.3.0.a.a
+        rational general-type eigenform 2.K.277.3.0.G.a.a
         """
         self.need_spaces("2.K.277.3.0.a")
         self.check("2/K/277/3.0/a/", [
@@ -605,13 +706,13 @@ class SmfTest(LmfdbTest):
             "Saito-Kurokawa lifts (P) 33 0 33",
             "General type (G) 23 0 23",
             r"\(+\) \(1\) \(1\) \(-\) \(55\) \(22\)",
-            "2.K.277.3.0.a.a",
+            "2.K.277.3.0.G.a.a",
         ])
-        self.need_forms("2.K.277.3.0.a.a")
+        self.need_forms("2.K.277.3.0.G.a.a")
         # the Dirichlet series, or the link to the L-function once the LMFDB has it
-        lfun = db.lfunc_instances.lucky({'url': 'ModularForm/GSp/Q/2/K/277/3.0/a/a'}, 'label')
-        self.check("2/K/277/3.0/a/a/", [
-            "Newform orbit 2.K.277.3.0.a.a",
+        lfun = db.lfunc_instances.lucky({'url': 'ModularForm/GSp/Q/2/K/277/3.0/G/a/a'}, 'label')
+        self.check("2/K/277/3.0/G/a/a/", [
+            "Newform orbit 2.K.277.3.0.G.a.a",
             "General type (G)",
             ("L-function %s" % lfun) if lfun else "1 - 5 * 2^{-s} - 10 * 3^{-s} + 7 * 4^{-s}",
         ])
@@ -625,7 +726,7 @@ class SmfTest(LmfdbTest):
         include dim S_10 = dim S_12 = 1
         """
         self.need_spaces("2.S.1.12.0.a")
-        self.need_forms("2.S.1.12.0.a.a")
+        self.need_forms("2.S.1.12.0.F.a.a")
         # space dimensions (full spaces M_{k,0}(Sp(4,Z)))
         self.check("?search_type=SpaceDimensions&degree=2&family=S&level=1&weight=1-20", [
             "The dimensions shown are for spaces of modular forms",
@@ -642,7 +743,7 @@ class SmfTest(LmfdbTest):
         # with the eigenvalue columns of the decomposition table
         self.check("2/S/1/12.0/a/", [
             "M_{12,0}",
-            "2.S.1.12.0.a.a", "2.S.1.12.0.a.b", "2.S.1.12.0.a.c",
+            "2.S.1.12.0.F.a.a", "2.S.1.12.0.Q.a.a", "2.S.1.12.0.P.a.a",
             "2100225",  # Siegel Eisenstein lambda_2
             "-24600",   # Klingen-Eisenstein lambda_2 = tau(2)(1 + 2^10)
             "2784",     # chi_12 lambda_2
@@ -704,15 +805,15 @@ class SmfTest(LmfdbTest):
         and the eigenvalue table labels those rows accordingly; other forms
         are unchanged
         """
-        self.need_forms("2.P.2.2.12.a.a")
-        self.check("2/P/2/2.12/a/a/", [
+        self.need_forms("2.P.2.2.12.Y.a.a")
+        self.check("2/P/2/2.12/Y/a/a/", [
             "p T_{ p^2, 0 }",
             "p T_{ p^2, 1 }",
             "T_{ p^2, 2 }",
             "Hecke eigenvalues",
         ])
-        self.need_forms("2.P.2.3.6.a.a")
-        data = self.check("2/P/2/3.6/a/a/", "T_{ p^2, 0 }")
+        self.need_forms("2.P.2.3.6.Y.a.a")
+        data = self.check("2/P/2/3.6/Y/a/a/", "T_{ p^2, 0 }")
         assert "p T_{" not in data
 
     def test_coefficient_ring(self):
@@ -720,9 +821,9 @@ class SmfTest(LmfdbTest):
         The coefficient ring is shown as Z[lambda_1, ..., lambda_n], n the
         hecke_ring_generator_nbound of the form
         """
-        self.need_forms("2.K.992.3.0.a.t")
-        self.check("2/K/992/3.0/a/t/", r"\Z[\lambda_1, \ldots, \lambda_{9}]")
-        data = self.check("2/K/992/3.0/a/t/", "Coefficient ring")
+        self.need_forms("2.K.992.3.0.G.a.t")
+        self.check("2/K/992/3.0/G/a/t/", r"\Z[\lambda_1, \ldots, \lambda_{9}]")
+        data = self.check("2/K/992/3.0/G/a/t/", "Coefficient ring")
         assert r"\Z[a_1" not in data
 
     def test_multiplicity_and_conjectural_dims(self):
@@ -923,17 +1024,17 @@ class SmfTest(LmfdbTest):
         page = self.tc.get("/ModularForm/GSp/Q/").get_data(as_text=True)
         assert '<option value="G" selected>(G)</option>' in page
         assert re.search(r'name="aut_rep_type"[^>]*>.*?</select></td>\s*<td></td>\s*<td[^>]*><a[^>]*knowl="mf.siegel.sato_tate_group"', page, re.S), "Sato-Tate box misaligned"
-        self.need_forms("2.K.13.3.0.a.a")      # a Saito-Kurokawa lift
-        self.need_forms("2.K.61.3.0.a.a")      # general type
+        self.need_forms("2.K.13.3.0.P.a.a")      # a Saito-Kurokawa lift
+        self.need_forms("2.K.61.3.0.G.a.a")      # general type
         data = self.check("?level=13&weight=(3,0)", ['<option value="G" selected>(G)</option>'])
-        assert "2.K.13.3.0.a.a" not in data
-        self.check("?level=13&weight=(3,0)&aut_rep_type=any", ["2.K.13.3.0.a.a", '<option value="any" selected>any type</option>'])
-        self.check("?level=13&weight=(3,0)&aut_rep_type=P", ["2.K.13.3.0.a.a"])
-        self.check("?level=61&weight=(3,0)", ["2.K.61.3.0.a.a"])
+        assert "2.K.13.3.0.P.a.a" not in data
+        self.check("?level=13&weight=(3,0)&aut_rep_type=any", ["2.K.13.3.0.P.a.a", '<option value="any" selected>any type</option>'])
+        self.check("?level=13&weight=(3,0)&aut_rep_type=P", ["2.K.13.3.0.P.a.a"])
+        self.check("?level=61&weight=(3,0)", ["2.K.61.3.0.G.a.a"])
         # the dimension table of newforms counts type G by default, and says so
         self.check("?search_type=Dimensions&degree=2&family=K&weight=3&level=1-24", ["Newforms of type (G)"])
         # the URL of a space (all character orbits) lists every type
-        self.check("2/K/13/3.0/", ["2.K.13.3.0.a.a"])
+        self.check("2/K/13/3.0/", ["2.K.13.3.0.P.a.a"])
         # an empty page restricted to (G) by default says so, with a link to the other types
         if not db.smf_newforms.exists({'level': 13, 'weight': [3, 0], 'aut_rep_type': 'G'}):
             self.check("?level=13&weight=(3,0)", ["shown by default", "aut_rep_type=any"])
@@ -952,10 +1053,10 @@ class SmfTest(LmfdbTest):
         terms of the full expansion (filled by smf_lmfdb.db_tables.fill_qexp_display for the forms
         of weight (k, 0) with stored coefficients)
         """
-        self.need_forms("2.K.61.3.0.a.a")
-        disp = db.smf_newforms.lookup("2.K.61.3.0.a.a", "qexp_display")
+        self.need_forms("2.K.61.3.0.G.a.a")
+        disp = db.smf_newforms.lookup("2.K.61.3.0.G.a.a", "qexp_display")
         if not disp:
-            self.skipTest("smf_newforms.qexp_display of 2.K.61.3.0.a.a is not filled on this database")
+            self.skipTest("smf_newforms.qexp_display of 2.K.61.3.0.G.a.a is not filled on this database")
         assert disp.endswith(r"\cdots") and "q_1q_2^{61}" in disp, disp
         self.check("?level=61&weight=(3,0)", ["q_1q_2^{61}"])
         # vector-valued forms have no display
@@ -980,25 +1081,25 @@ class SmfTest(LmfdbTest):
         A Saito-Kurokawa lift F of weight k of a classical newform f (of
         weight 2k-2) has no L-function row of its own; its page states
         L(F,s) = L(f,s) zeta(s-k+2) zeta(s-k+1) and links to L(f,s) and zeta.
-        2.K.13.3.0.a.a lifts 13.4.a.a, and 2.S.1.18.0.a.c lifts 1.34.a.a.
+        2.K.13.3.0.P.a.a lifts 13.4.a.a, and 2.S.1.18.0.P.a.a lifts 1.34.a.a.
         """
-        self.need_forms("2.K.13.3.0.a.a")
-        self.check("2/K/13/3.0/a/a/", [
+        self.need_forms("2.K.13.3.0.P.a.a")
+        self.check("2/K/13/3.0/P/a/a/", [
             "Saito-Kurokawa lift",
             '<a href="/ModularForm/GL2/Q/holomorphic/13/4/a/a/">13.4.a.a</a>',
             r"L(F,s) = L(f,s)\,\zeta(s-1)\,\zeta(s-2)",
             '<a href="/L/Riemann/">',
         ])
         if db.lfunc_instances.exists({'url': 'ModularForm/GL2/Q/holomorphic/13/4/a/a'}):
-            self.check("2/K/13/3.0/a/a/", '<a href="/L/ModularForm/GL2/Q/holomorphic/13/4/a/a/">')
-        self.need_forms("2.S.1.18.0.a.c")
-        self.check("2/S/1/18.0/a/c/", [
+            self.check("2/K/13/3.0/P/a/a/", '<a href="/L/ModularForm/GL2/Q/holomorphic/13/4/a/a/">')
+        self.need_forms("2.S.1.18.0.P.a.a")
+        self.check("2/S/1/18.0/P/a/a/", [
             '<a href="/ModularForm/GL2/Q/holomorphic/1/34/a/a/">1.34.a.a</a>',
             r"L(F,s) = L(f,s)\,\zeta(s-16)\,\zeta(s-17)",
         ])
         # a form of general type gets no such factorization
-        self.need_forms("2.K.277.3.0.a.a")
-        data = self.check("2/K/277/3.0/a/a/", "General type (G)")
+        self.need_forms("2.K.277.3.0.G.a.a")
+        data = self.check("2/K/277/3.0/G/a/a/", "General type (G)")
         assert "spinor \\(L\\)-function factors" not in data
 
     def test_lfunction_link(self):
@@ -1031,8 +1132,8 @@ class SmfTest(LmfdbTest):
         Atkin-Lehner signs, the inner twists and twists, the Hecke kernels and characteristic
         polynomials; each heading is a knowl, and the explanations are in the knowls
         """
-        self.need_forms("2.K.61.3.0.a.a")
-        data = self.tc.get("/ModularForm/GSp/Q/2/K/61/3.0/a/a/").get_data(as_text=True)
+        self.need_forms("2.K.61.3.0.G.a.a")
+        data = self.tc.get("/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/").get_data(as_text=True)
         # the headings, without their knowl links (a knowl not yet in the database is plain text)
         heads = [re.sub(r"<[^>]*>|\s+", " ", h).strip() for h in re.findall(r"<h2[^>]*>(.*?)</h2>", data, re.S)]
         order = ["Fourier expansion", "Hecke eigenvalues", "Embeddings", "Atkin-Lehner signs",
@@ -1044,16 +1145,16 @@ class SmfTest(LmfdbTest):
                       "Below is a table of coefficients", "comes from the 5-dimensional"]:
             assert prose not in data, prose
         # no standard L-function section while the LMFDB has none
-        if not db.lfunc_instances.exists({'url': 'ModularForm/GSp/Q/2/K/61/3.0/a/a/std'}):
+        if not db.lfunc_instances.exists({'url': 'ModularForm/GSp/Q/2/K/61/3.0/G/a/a/std'}):
             assert "Standard L-function" not in data
 
     def test_no_lfunction_page_shows_dirichlet_series(self):
         """A form without an L-function page shows its spin Dirichlet series, under its knowl"""
-        self.need_forms("2.K.13.3.0.a.a")
-        if db.lfunc_instances.exists({'url': 'ModularForm/GSp/Q/2/K/13/3.0/a/a'}):
-            self.skipTest("2.K.13.3.0.a.a has an L-function page")
-        data = self.check("2/K/13/3.0/a/a/", ["Dirichlet series", "Saito-Kurokawa lift"])
-        assert "L-function 2.K.13.3.0.a.a" not in data
+        self.need_forms("2.K.13.3.0.P.a.a")
+        if db.lfunc_instances.exists({'url': 'ModularForm/GSp/Q/2/K/13/3.0/P/a/a'}):
+            self.skipTest("2.K.13.3.0.P.a.a has an L-function page")
+        data = self.check("2/K/13/3.0/P/a/a/", ["Dirichlet series", "Saito-Kurokawa lift"])
+        assert "L-function 2.K.13.3.0.P.a.a" not in data
 
     def test_qexp_view_and_terms(self):
         """
@@ -1061,13 +1162,13 @@ class SmfTest(LmfdbTest):
         the number M of levels (phi_1, ..., phi_M; max(n, m) <= M) by the argument qexp_levels,
         between 1 and the stored bound; qexp_view=full shows the full expansion first
         """
-        self.need_forms("2.K.61.3.0.a.a")
-        code = db.smf_newforms.lookup("2.K.61.3.0.a.a", "hecke_orbit_code")
+        self.need_forms("2.K.61.3.0.G.a.a")
+        code = db.smf_newforms.lookup("2.K.61.3.0.G.a.a", "hecke_orbit_code")
         if not db.smf_qexp_short.exists({"hecke_orbit_code": code}):
-            self.skipTest("no short Fourier coefficients of 2.K.61.3.0.a.a on this database")
+            self.skipTest("no short Fourier coefficients of 2.K.61.3.0.G.a.a on this database")
         B = db.smf_qexp_short.max("trace", {"hecke_orbit_code": code}) // 62
         phis = lambda page: len(re.findall(r"\\phi_\{ (\d+) \}\(\\tau, z\)", page))
-        get = lambda q: self.tc.get("/ModularForm/GSp/Q/2/K/61/3.0/a/a/" + q).get_data(as_text=True)
+        get = lambda q: self.tc.get("/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/" + q).get_data(as_text=True)
         page = get("")
         assert phis(page) == min(3, B) and "<b>%d</b>" % min(3, B) in page
         assert 'class="qexp-table qexp-full nodisplay"' in page
@@ -1125,8 +1226,8 @@ class SmfTest(LmfdbTest):
                 if r["traces"][p - 1] != 1 + p**(k - 2) + p**(k - 1) + p**(2 * k - 3):
                     bad.append((r["label"], p))
         assert n > 0 and not bad, "wrong Eisenstein traces: %s" % bad[:10]
-        self.need_forms("2.P.1.4.0.a.a")
-        self.check("2/P/1/4.0/a/a/", [
+        self.need_forms("2.P.1.4.0.F.a.a")
+        self.check("2/P/1/4.0/F/a/a/", [
             "Siegel-Eisenstein (F)",
             # 1 + 3^2 + 3^3 + 3^5 = 280, 1 + 5^2 + 5^3 + 5^5 = 3276
             "1 + 45 * 2^{-s} + 280 * 3^{-s}",
@@ -1183,11 +1284,11 @@ class SmfTest(LmfdbTest):
         The download buttons of the search results: traces of newforms and of spaces, and the
         list of spaces, in several languages
         """
-        self.need_forms("2.K.61.3.0.a.a")
+        self.need_forms("2.K.61.3.0.G.a.a")
         from urllib.parse import quote
         q = quote(str({'level': 61, 'weight': [3, 0]}))
-        for st, lang, want in [("Traces", "sage", ["labels = [", "traces = [", '"2.K.61.3.0.a.a"', "returned 2 forms"]),
-                               ("Traces", "magma", ["labels := [", '"2.K.61.3.0.a.b"']),
+        for st, lang, want in [("Traces", "sage", ["labels = [", "traces = [", '"2.K.61.3.0.G.a.a"', "returned 2 forms"]),
+                               ("Traces", "magma", ["labels := [", '"2.K.61.3.0.P.a.a"']),
                                ("SpaceTraces", "gp", ['"2.K.61.3.0.a"', "spaces.", "labels = {["]),
                                ("Spaces", "text", ['["2.K.61.3.0.a", ', "spaces.", "data = "])]:
             data = self.tc.get("/ModularForm/GSp/Q/?search_type=%s&download=1&Submit=%s&query=%s" % (st, lang, q)).get_data(as_text=True)
@@ -1217,7 +1318,7 @@ class SmfTest(LmfdbTest):
         traces = [[1, None, -4, 2], [2, 3, 0, None], []]
         data = [["2.K.61.3.0.a", 3.25, 1, 2, None], ["2.K.67.3.0.a", 3.5, 1, 0, 0]]
         for lang in ["sage", "magma", "gp"]:
-            for name, rows in [("labels", ["2.K.61.3.0.a.a", 'a"b']), ("traces", traces),
+            for name, rows in [("labels", ["2.K.61.3.0.G.a.a", 'a"b']), ("traces", traces),
                                ("data", data), ("traces", [[], []]), ("labels", [])]:
                 _check_download_syntax(lang, SMF_download._assign_rows(langs[lang], name, rows))
         assert ast.literal_eval(SMF_download._assign_rows(langs["sage"], "traces", traces).split(" = ", 1)[1]) == traces
@@ -1234,12 +1335,12 @@ class SmfTest(LmfdbTest):
         The underlying data pages of a newform, an embedded newform and a space, and the errors
         for labels that are not in the database or not labels at all
         """
-        self.need_forms("2.K.61.3.0.a.a")
-        self.check("data/2.K.61.3.0.a.a", ["Newform data - 2.K.61.3.0.a.a", "smf_newforms", "smf_hecke_nf", "smf_newspaces"])
+        self.need_forms("2.K.61.3.0.G.a.a")
+        self.check("data/2.K.61.3.0.G.a.a", ["Newform data - 2.K.61.3.0.G.a.a", "smf_newforms", "smf_hecke_nf", "smf_newspaces"])
         self.check("data/2.K.61.3.0.a", ["Newspace data - 2.K.61.3.0.a", "smf_newspaces"])
         if 'smf_hecke_cc' in db.tablenames:
-            self.check("data/2.K.61.3.0.a.a.1.1", ["Embedded newform data", "smf_hecke_cc", "smf_newforms"])
-        for label, msg in [("2.K.61.3.0.a.zz", "not in database"), ("2.K.61.3.0", "not in database"), ("xyz", "Invalid label")]:
+            self.check("data/2.K.61.3.0.G.a.a.1.1", ["Embedded newform data", "smf_hecke_cc", "smf_newforms"])
+        for label, msg in [("2.K.61.3.0.G.a.zz", "not in database"), ("2.K.61.3.0", "not in database"), ("xyz", "Invalid label")]:
             r = self.tc.get("/ModularForm/GSp/Q/data/" + label)
             assert r.status_code == 404 and msg in r.get_data(as_text=True), (label, r.status_code)
 
@@ -1248,10 +1349,10 @@ class SmfTest(LmfdbTest):
         The newform page lists the stored Fourier coefficients at the classes with |discriminant| in
         a range: a table, an empty range, a bad range and a range past the 500-row limit
         """
-        self.need_forms("2.K.101.3.0.a.b")
+        self.need_forms("2.K.101.3.0.P.a.a")
         if 'smf_qexp_coeffs' not in db.tablenames:
             self.skipTest("smf_qexp_coeffs not on this database")
-        u = "2/K/101/3.0/a/b/"
+        u = "2/K/101/3.0/P/a/a/"
         self.check(u + "?disc=0-200", [r"\( -4 \) \( [1, -20, 101] \)"])
         self.check(u + "?disc=abc", "Enter a range of |discriminant|, such as 100-200.")
         self.check(u + "?disc=1-2", "No stored class has |discriminant| in this range.")
@@ -1262,8 +1363,8 @@ class SmfTest(LmfdbTest):
         The n, m and precision inputs of the embedding and Satake tables of a newform page: each bad
         input gives its message and the page still renders
         """
-        self.need_forms("2.K.61.3.0.a.a")
-        u = "2/K/61/3.0/a/a/"
+        self.need_forms("2.K.61.3.0.G.a.a")
+        u = "2/K/61/3.0/G/a/a/"
         for args, msg in [("n=abc", "must be an integer, range of integers or comma separated list of integers"),
                           ("n=0-5", r"We only show \(a_n\) with n at least 1"),
                           ("n=2-100000", r"Only \(a_n\) up to 1000 are available"),
@@ -1274,7 +1375,7 @@ class SmfTest(LmfdbTest):
                           ("m=x", "must consist of integers or embedding codes"),
                           ("m=9.9", "Invalid embedding label"),
                           ("prec=40", "must be a positive integer, at most 15")]:
-            self.check(u + "?" + args, [msg, "2.K.61.3.0.a.a"])
+            self.check(u + "?" + args, [msg, "2.K.61.3.0.G.a.a"])
 
     def test_dimension_table_options(self):
         """
@@ -1297,7 +1398,7 @@ class SmfTest(LmfdbTest):
         """
         The trace search with constraints on a_n, with and without a modulus, and its errors
         """
-        self.need_forms("2.K.61.3.0.a.a")
+        self.need_forms("2.K.61.3.0.G.a.a")
         self.check("?search_type=Traces&level=61&weight=3&an_constraints=a2=-7", "Results (unique match)")
         self.check("?search_type=Traces&level=61&weight=3&an_constraints=a2=1&an_modulo=2&aut_rep_type=any", "Results (displaying both matches)")
         self.check("?search_type=Traces&level=61&weight=3&an_constraints=a2=1&an_modulo=-3", "Modulo must be a positive integer")
@@ -1307,7 +1408,7 @@ class SmfTest(LmfdbTest):
         """
         The jump box (a query, an unknown hash, a bad label) and the errors of the character inputs
         """
-        self.need_forms("2.K.61.3.0.a.b")
+        self.need_forms("2.K.61.3.0.P.a.a")
         self.check("?jump=yes&level=61&weight=3", "Newform orbit 2.K.61.3.0.a")
         self.check("?jump=%23123", "hash #123 not found")
         self.check("?jump=junk", "junk is not a valid newform or space label")
@@ -1319,8 +1420,8 @@ class SmfTest(LmfdbTest):
         /degree/family/level/ lists the newforms of that level; a level argument in the query
         string is sent to the search, and an unknown family is a 404
         """
-        self.need_forms("2.K.61.3.0.a.a")
-        self.check("2/K/61/", ["Results", "2.K.61.3.0.a.a"])
+        self.need_forms("2.K.61.3.0.G.a.a")
+        self.check("2/K/61/", ["Results", "2.K.61.3.0.G.a.a"])
         r = self.tc.get("/ModularForm/GSp/Q/2/K/61/?level=62")
         assert r.status_code == 307 and r.headers["Location"].endswith("/ModularForm/GSp/Q/?level=62"), r.headers.get("Location")
         r = self.tc.get("/ModularForm/GSp/Q/2/X/61/")
@@ -1356,7 +1457,7 @@ class SmfTest(LmfdbTest):
 
     def test_level2_paramodular_saito_kurokawa(self):
         """
-        The Saito-Kurokawa lift 2.K.2.8.0.a.a of the newform in
+        The Saito-Kurokawa lift 2.K.2.8.0.P.a.a of the newform in
         S_{14}(Gamma_0(2)): its spin coefficient at 3 is
         a_3(f) + 3^6 + 3^7 = -1836 + 729 + 2187 = 1080, and the coefficients
         at the bad prime 2 are not known
@@ -1365,10 +1466,10 @@ class SmfTest(LmfdbTest):
         self.check("2/K/2/8.0/a/", [
             "S_{8,0}^{\\mathrm{new}}(K(2))",
             "Saito-Kurokawa lifts (P) 1 0 1",
-            "2.K.2.8.0.a.a",
+            "2.K.2.8.0.P.a.a",
         ])
-        self.need_forms("2.K.2.8.0.a.a")
-        self.check("2/K/2/8.0/a/a/", [
+        self.need_forms("2.K.2.8.0.P.a.a")
+        self.check("2/K/2/8.0/P/a/a/", [
             "Saito-Kurokawa Lift (P)",
             "1 + ? * 2^{-s} + 1080 * 3^{-s}",
             "97740 * 5^{-s}",
@@ -1382,9 +1483,9 @@ class SmfTest(LmfdbTest):
         of raising IndexError
         """
         from lmfdb.siegel_modular_forms.siegel_modular_form import _AL_cols
-        rows = [{"label": "2.P.2.12.0.a.k", "level": 2, "char_order": 1, "atkin_lehner_eigenvals": []},
-                {"label": "2.P.2.12.0.a.d", "level": 2, "char_order": 1, "atkin_lehner_eigenvals": [[2, 1]]},
-                {"label": "2.P.2.12.0.a.f", "level": 2, "char_order": 1, "atkin_lehner_eigenvals": [[2, -1]]},
+        rows = [{"label": "2.P.2.12.0.G.a.e", "level": 2, "char_order": 1, "atkin_lehner_eigenvals": []},
+                {"label": "2.P.2.12.0.P.a.a", "level": 2, "char_order": 1, "atkin_lehner_eigenvals": [[2, 1]]},
+                {"label": "2.P.2.12.0.P.a.b", "level": 2, "char_order": 1, "atkin_lehner_eigenvals": [[2, -1]]},
                 {"label": "x", "level": 2, "char_order": 1}]
         cols = _AL_cols({"results": rows})
         assert [c.title for c in cols] == ["2"]
@@ -1396,9 +1497,9 @@ class SmfTest(LmfdbTest):
         A form of general type on Gamma[2] has no Hecke operator at 2: the level-2
         search and the newform page render, with the values at 2 left blank or '?'
         """
-        self.need_forms("2.P.2.12.0.a.k")
-        self.check("?level=2&family=P&weight=%2812%2C0%29&aut_rep_type=any", ["2.P.2.12.0.a.k", "2.P.2.12.0.a.d"])
-        self.check("2/P/2/12.0/a/k/", ["General type (G)", "1 + ? * 2^{-s}"])
+        self.need_forms("2.P.2.12.0.G.a.e")
+        self.check("?level=2&family=P&weight=%2812%2C0%29&aut_rep_type=any", ["2.P.2.12.0.G.a.e", "2.P.2.12.0.P.a.a"])
+        self.check("2/P/2/12.0/G/a/e/", ["General type (G)", "1 + ? * 2^{-s}"])
 
     def test_gamma2_lift_no_hecke_at_2(self):
         """
@@ -1407,15 +1508,15 @@ class SmfTest(LmfdbTest):
         while the Dirichlet series keeps its Euler factor at 2.  A paramodular form keeps
         F_p and iota(lambda_p) at p | N, where T(p) acts on K(N)
         """
-        self.need_forms("2.P.2.12.0.a.d")
-        self.need_forms("2.K.14.4.2.a.a")
-        data = self.check("2/P/2/12.0/a/d/", ["Hecke characteristic polynomials", "Embeddings",
+        self.need_forms("2.P.2.12.0.P.a.a")
+        self.need_forms("2.K.14.4.2.G.a.a")
+        data = self.check("2/P/2/12.0/P/a/a/", ["Hecke characteristic polynomials", "Embeddings",
                                               "2048 \\cdot {{2}}^{{-s}}"])
         assert r"<tr><td>\(3\)</td>" in data
         assert r"<tr><td>\(2\)</td>" not in data
         assert r"\iota(\lambda_{3})" in data
         assert r"\iota(\lambda_{2})" not in data
-        data = self.check("2/K/14/4.2/a/a/", ["Hecke characteristic polynomials", "Embeddings"])
+        data = self.check("2/K/14/4.2/G/a/a/", ["Hecke characteristic polynomials", "Embeddings"])
         for p in [2, 7]:
             assert r"<tr><td>\(%d\)</td>" % p in data
             assert r"\iota(\lambda_{%d})" % p in data
@@ -1433,16 +1534,16 @@ class SmfTest(LmfdbTest):
         smf_hecke_cc: normalized eigenvalues (lambda_2 = -7, so -7/2^(3/2)), Satake
         parameters and angles; the n.i url redirects, url_for_label finds it
         """
-        self.need_cc("2.K.61.3.0.a.a")
-        data = self.check("2/K/61/3.0/a/a/1/1/", [
-            "Embedded newform 2.K.61.3.0.a.a.1.1", "Embedding invariants", "Normalized",
+        self.need_cc("2.K.61.3.0.G.a.a")
+        data = self.check("2/K/61/3.0/G/a/a/1/1/", [
+            "Embedded newform 2.K.61.3.0.G.a.a.1.1", "Embedding invariants", "Normalized",
             "-2.47487", "Satake parameters", r"\theta_{p,1}"])
         assert "Dirichlet series" not in data and "Hecke characteristic polynomials" not in data
-        self.check("2/K/61/3.0/a/a/1.1/", ["Embedded newform 2.K.61.3.0.a.a.1.1"])
+        self.check("2/K/61/3.0/G/a/a/1.1/", ["Embedded newform 2.K.61.3.0.G.a.a.1.1"])
         from lmfdb.siegel_modular_forms.siegel_modular_form import url_for_label
         with self.app.test_request_context():
-            assert url_for_label("2.K.61.3.0.a.a.1.1") == "/ModularForm/GSp/Q/2/K/61/3.0/a/a/1/1/"
-        data = self.tc.get("/ModularForm/GSp/Q/download_embedded_newform/2.K.61.3.0.a.a.1.1").get_data(as_text=True)
+            assert url_for_label("2.K.61.3.0.G.a.a.1.1") == "/ModularForm/GSp/Q/2/K/61/3.0/G/a/a/1/1/"
+        data = self.tc.get("/ModularForm/GSp/Q/download_embedded_newform/2.K.61.3.0.G.a.a.1.1").get_data(as_text=True)
         assert "lambda_p_normalized" in data and "lambda_p_square_normalized" in data
 
     def test_old_page_redirects(self):
@@ -1466,9 +1567,9 @@ class SmfTest(LmfdbTest):
             return url, r.status_code
 
         B = "/ModularForm/GSp/Q/"
-        self.need_forms("2.K.1.20.0.a.d")
+        self.need_forms("2.K.1.20.0.G.a.a")
         target = url_of('Sp4Z.20_Ups')
-        assert target == B + "2/K/1/20.0/a/d/", target
+        assert target == B + "2/K/1/20.0/G/a/a/", target
         for old in ["Sp4Z.20_Ups", "Sp4Z.20_Ups/", "Sp4Z/20/Ups"]:
             assert final(B + old) == (target, 200), old
         assert final("/L/ModularForm/GSp/Q/Sp4Z/20/Ups/1/")[0] == target
@@ -1479,7 +1580,7 @@ class SmfTest(LmfdbTest):
         assert code == 200 and "level=1" in url and "54" in url, url
         # degree 4: the Ikeda lift if it is in the database, else the search of degree 4 (weight 16 is not)
         url, code = final(B + "Sp8Z.10_Ikeda")
-        assert code == 200 and (url.startswith(B + "4/K/1/10.0/a/") or "degree=4" in url), url
+        assert code == 200 and (url.startswith(B + "4/K/1/10.0/I/a/") or "degree=4" in url), url
         url, code = final(B + "Sp8Z.16_Ikeda")
         assert code == 200 and url.rstrip('/') == B.rstrip('/'), url
         url, code = final(B + "Sp8Z")
@@ -1518,20 +1619,20 @@ class SmfTest(LmfdbTest):
         Analytic conductor N (exp(psi(1/2 + nu))/(2 pi))^2 over nu = (j+1)/2, w/2: at level 61,
         weight (3,0), 61 (exp(psi(1))/(2 pi))^2 (exp(psi(2))/(2 pi))^2 = 0.0287...; shown on the
         newform and space pages, searchable, and offered as a column.  The analytic rank of a form
-        with an L-function: 2.K.61.3.0.a.a has rank 0
+        with an L-function: 2.K.61.3.0.G.a.a has rank 0
         """
-        self.need_forms("2.K.61.3.0.a.a")
-        if db.smf_newforms.lookup("2.K.61.3.0.a.a", "analytic_conductor") is None:
+        self.need_forms("2.K.61.3.0.G.a.a")
+        if db.smf_newforms.lookup("2.K.61.3.0.G.a.a", "analytic_conductor") is None:
             self.skipTest("analytic_conductor not filled on this database")
-        self.check("2/K/61/3.0/a/a/", ["Analytic conductor", "0.029"])
+        self.check("2/K/61/3.0/G/a/a/", ["Analytic conductor", "0.029"])
         self.check("2/K/61/3.0/a/", ["Analytic conductor", "0.029"])
         data = self.check("?search_type=List&level=61&weight=%283%2C0%29&analytic_conductor=0.02-0.03&showcol=analytic_conductor",
-                          ["2.K.61.3.0.a.a", "0.029"])
+                          ["2.K.61.3.0.G.a.a", "0.029"])
         assert "No matches" not in data
         self.check("?search_type=List&level=61&weight=%283%2C0%29&analytic_conductor=1-", "No matches")
-        if db.smf_newforms.lookup("2.K.61.3.0.a.a", "analytic_rank") == 0:
-            self.check("2/K/61/3.0/a/a/", ["Analytic rank"])
-            self.check("?search_type=List&level=61&weight=%283%2C0%29&analytic_rank=0&showcol=analytic_rank", ["2.K.61.3.0.a.a"])
+        if db.smf_newforms.lookup("2.K.61.3.0.G.a.a", "analytic_rank") == 0:
+            self.check("2/K/61/3.0/G/a/a/", ["Analytic rank"])
+            self.check("?search_type=List&level=61&weight=%283%2C0%29&analytic_rank=0&showcol=analytic_rank", ["2.K.61.3.0.G.a.a"])
 
     def test_orbit_embedding_downloads(self):
         """
@@ -1540,22 +1641,22 @@ class SmfTest(LmfdbTest):
         so the first normalized value is -7/2^(3/2); the Satake parameters at 2 lie on the
         unit circle. A form of degree 21 (no exact eigenvalues) gets them from the doubles
         """
-        self.need_cc("2.K.61.3.0.a.a")
-        self.check("2/K/61/3.0/a/a/", ["Embeddings to text", "Satake parameters to text"])
-        data = self.tc.get("/ModularForm/GSp/Q/download_embeddings/2.K.61.3.0.a.a").get_data(as_text=True)
-        assert "2.K.61.3.0.a.a.1.1" in data and "-2.47487" in data
+        self.need_cc("2.K.61.3.0.G.a.a")
+        self.check("2/K/61/3.0/G/a/a/", ["Embeddings to text", "Satake parameters to text"])
+        data = self.tc.get("/ModularForm/GSp/Q/download_embeddings/2.K.61.3.0.G.a.a").get_data(as_text=True)
+        assert "2.K.61.3.0.G.a.a.1.1" in data and "-2.47487" in data
         assert "iota(lambda_p)/p^(3/2)" in data and "iota(lambda_{p^2})/p^3 " in data
-        data = self.tc.get("/ModularForm/GSp/Q/download_satake/2.K.61.3.0.a.a").get_data(as_text=True)
-        assert "2.K.61.3.0.a.a.1.1" in data and "satake_parameters" in data
+        data = self.tc.get("/ModularForm/GSp/Q/download_satake/2.K.61.3.0.G.a.a").get_data(as_text=True)
+        assert "2.K.61.3.0.G.a.a.1.1" in data and "satake_parameters" in data
         import json
         import re
         body = json.loads(re.search(r"(\{.*\})", data, re.S).group(1))
         alphas = body["embeddings"][0]["satake_parameters"]["3"]
         assert len(alphas) == 4 and all(abs(abs(complex(*z)) - 1) < 1e-9 for z in alphas)
-        self.need_cc("2.K.964.3.0.a.g")
-        data = self.tc.get("/ModularForm/GSp/Q/download_satake/2.K.964.3.0.a.g").get_data(as_text=True)
-        assert "2.K.964.3.0.a.g.1.21" in data
-        assert self.tc.get("/ModularForm/GSp/Q/download_embeddings/2.K.61.3.0.a.zz").status_code == 404
+        self.need_cc("2.K.964.3.0.G.a.g")
+        data = self.tc.get("/ModularForm/GSp/Q/download_satake/2.K.964.3.0.G.a.g").get_data(as_text=True)
+        assert "2.K.964.3.0.G.a.g.1.21" in data
+        assert self.tc.get("/ModularForm/GSp/Q/download_embeddings/2.K.61.3.0.G.a.zz").status_code == 404
 
     def test_embedded_newform_large_degree(self):
         """
@@ -1563,16 +1664,16 @@ class SmfTest(LmfdbTest):
         from smf_hecke_cc only (certified balls), on the embedded page and in the
         Embeddings section of the orbit page; p = 2 divides the level and is not shown
         """
-        self.need_cc("2.K.964.3.0.a.g")
-        code = db.smf_newforms.lookup("2.K.964.3.0.a.g", "hecke_orbit_code")
+        self.need_cc("2.K.964.3.0.G.a.g")
+        code = db.smf_newforms.lookup("2.K.964.3.0.G.a.g", "hecke_orbit_code")
         assert not db.smf_hecke_nf.exists({"hecke_orbit_code": code})
-        data = self.check("2/K/964/3.0/a/g/1/3/", [
-            "Embedded newform 2.K.964.3.0.a.g.1.3", "midpoints of certified balls",
+        data = self.check("2/K/964/3.0/G/a/g/1/3/", [
+            "Embedded newform 2.K.964.3.0.G.a.g.1.3", "midpoints of certified balls",
             "of defining polynomial", "Satake parameters"])
         assert r"<tr><td>\(2\)</td>" not in data
         assert r"<tr><td>\(3\)</td>" in data
-        data = self.check("2/K/964/3.0/a/g/", ["Embeddings", "to double precision"])
-        assert "/ModularForm/GSp/Q/2/K/964/3.0/a/g/1/21/" in data
+        data = self.check("2/K/964/3.0/G/a/g/", ["Embeddings", "to double precision"])
+        assert "/ModularForm/GSp/Q/2/K/964/3.0/G/a/g/1/21/" in data
         assert r"\iota(\lambda_{3})/3^{3/2}" in data
 
     def test_embedded_newform_lifts(self):
@@ -1581,17 +1682,17 @@ class SmfTest(LmfdbTest):
         not on the unit circle (p^(1/2) and p^(-1/2) for the lift), no Satake angles;
         Gamma[2] has no T(2), so p = 2 is not shown
         """
-        self.need_cc("2.K.1.10.0.a.b")
-        data = self.check("2/K/1/10.0/a/b/1/1/", [
-            "Embedded newform 2.K.1.10.0.a.b.1.1", "Saito-Kurokawa", "Satake parameters",
+        self.need_cc("2.K.1.10.0.P.a.a")
+        data = self.check("2/K/1/10.0/P/a/a/1/1/", [
+            "Embedded newform 2.K.1.10.0.P.a.a.1.1", "Saito-Kurokawa", "Satake parameters",
             "1.41421", "0.707107"])
         assert r"\theta_{p,1}" not in data
-        self.need_cc("2.P.2.12.0.a.d")
-        data = self.check("2/P/2/12.0/a/d/1/1/", ["Embedded newform 2.P.2.12.0.a.d.1.1", "Satake parameters"])
+        self.need_cc("2.P.2.12.0.P.a.a")
+        data = self.check("2/P/2/12.0/P/a/a/1/1/", ["Embedded newform 2.P.2.12.0.P.a.a.1.1", "Satake parameters"])
         assert r"<tr><td>\(2\)</td>" not in data
         assert r"<tr><td>\(3\)</td>" in data
         # the orbit page links its embeddings
-        self.check("2/P/2/12.0/a/d/", ["/ModularForm/GSp/Q/2/P/2/12.0/a/d/1/1/"])
+        self.check("2/P/2/12.0/P/a/a/", ["/ModularForm/GSp/Q/2/P/2/12.0/P/a/a/1/1/"])
 
     def test_satake_parameters(self):
         """
@@ -1599,9 +1700,9 @@ class SmfTest(LmfdbTest):
         sum a_p = lambda_p/p^(w/2), second elementary symmetric function a_p^2 - b_p - 1/p;
         the stored normalized lambda_p agree with the exact eigenvalues
         """
-        self.need_cc("2.K.61.3.0.a.a")
+        self.need_cc("2.K.61.3.0.G.a.a")
         from lmfdb.siegel_modular_forms.web_newform import WebNewform
-        f = WebNewform.by_label("2.K.61.3.0.a.a", embedding_label="1.1")
+        f = WebNewform.by_label("2.K.61.3.0.G.a.a", embedding_label="1.1")
         f.setup_cc_data({"CC_m": [1]})
         assert f.has_complex_qexp
         exact = f._own_lambda_p
@@ -1648,7 +1749,7 @@ class SmfTest(LmfdbTest):
         p^(+-1/2).  They have size up to 7^24.5 for k = 26, far beyond what the doubles of
         smf_hecke_cc resolve, so they come from the exact eigenvalues
         """
-        f = self._satake_form("2.K.1.26.0.a.a")
+        f = self._satake_form("2.K.1.26.0.F.a.a")
         assert f.aut_rep_type == "F"
         k = 26
         for p in [2, 3, 5, 7]:
@@ -1657,7 +1758,7 @@ class SmfTest(LmfdbTest):
         f._satake_exact = {}
         f._std_data = None
         assert f.satake_parameters(5) is None
-        data = self.check("2/K/1/26.0/a/a/1/1/", ["Satake parameters"])
+        data = self.check("2/K/1/26.0/F/a/a/1/1/", ["Satake parameters"])
         assert r"\theta_{p,1}" not in data
 
     def test_satake_klingen_eisenstein(self):
@@ -1673,7 +1774,7 @@ class SmfTest(LmfdbTest):
         from sage.all import PolynomialRing, QQ
         R = PolynomialRing(QQ, "T")
         T = R.gen()
-        for label in ["2.K.1.20.0.a.b", "2.K.1.20.6.a.a"]:
+        for label in ["2.K.1.20.0.Q.a.a", "2.K.1.20.6.Q.a.a"]:
             f = self._satake_form(label)
             assert f.aut_rep_type == "Q"
             k, j = f.weight
@@ -1699,7 +1800,7 @@ class SmfTest(LmfdbTest):
         from sage.all import PolynomialRing, QQ
         R = PolynomialRing(QQ, "T")
         T = R.gen()
-        f = self._satake_form("2.K.1.10.0.a.b")
+        f = self._satake_form("2.K.1.10.0.P.a.a")
         assert f.aut_rep_type == "P"
         k = 10
         w = 2 * k - 3
@@ -1717,13 +1818,13 @@ class SmfTest(LmfdbTest):
         In weight k = 2 the Ramanujan conjecture is not known for the forms of general type:
         the pages say it is expected, not proved; angles only if numerically unitary
         """
-        f = self._satake_form("2.K.249.2.0.a.a")
+        f = self._satake_form("2.K.249.2.0.G.a.a")
         assert f.aut_rep_type == "G" and not f.ramanujan_proved
         # the explanation is in the knowl; the angles are shown only if numerically unitary
-        data = self.check("2/K/249/2.0/a/a/1/1/", ["Satake parameters"])
+        data = self.check("2/K/249/2.0/G/a/a/1/1/", ["Satake parameters"])
         assert (r"\theta_{p,1}" in data) == bool(f.show_satake_angles)
-        self.check("2/K/61/3.0/a/a/1/1/", [r"\theta_{p,1}"])
-        data = self.check("2/K/249/2.0/a/a/", ["Embeddings"])
+        self.check("2/K/61/3.0/G/a/a/1/1/", [r"\theta_{p,1}"])
+        data = self.check("2/K/249/2.0/G/a/a/", ["Embeddings"])
         assert "this is not proved in general" not in data
 
     def test_satake_yoshida(self):
@@ -1738,7 +1839,7 @@ class SmfTest(LmfdbTest):
         from sage.all import PolynomialRing, QQ
         R = PolynomialRing(QQ, "T")
         T = R.gen()
-        for label in ["2.P.2.5.8.a.b", "2.P.2.2.12.a.a"]:
+        for label in ["2.P.2.5.8.Y.a.b", "2.P.2.2.12.Y.a.a"]:
             f = self._satake_form(label)
             assert f.aut_rep_type == "Y" and f.ramanujan_proved and f.show_satake_angles
             k, j = f.weight
@@ -1760,14 +1861,14 @@ class SmfTest(LmfdbTest):
                 al = f.satake_parameters(p)
                 self._same_parameters(al, expected)
                 assert all(abs(abs(z) - 1) < 1e-12 for z in al)
-        data = self.check("2/P/2/5.8/a/b/1/1/", ["Satake parameters", r"\theta_{p,1}"])
+        data = self.check("2/P/2/5.8/Y/a/b/1/1/", ["Satake parameters", r"\theta_{p,1}"])
         assert "need not lie on the unit circle" not in data
 
     def test_satake_double_precision_conditioning(self):
         """
         Without exact eigenvalues the parameters come from the doubles of smf_hecke_cc, with
         their error propagated: refused near a double root (angle 1e-6) when b is only known
-        to 1e-8, accepted when well conditioned; the degree-21 rows of 2.K.964.3.0.a.g, with
+        to 1e-8, accepted when well conditioned; the degree-21 rows of 2.K.964.3.0.G.a.g, with
         error bound about 2e-16, keep their parameters
         """
         import cmath
@@ -1785,7 +1886,7 @@ class SmfTest(LmfdbTest):
         roots = WebNewform._satake_from_doubles(a, b, p, 1e-12, 0.5e-6)
         assert roots is not None
         assert all(min(abs(z - x) for x in al) < 1e-9 for z in roots)
-        f = self._satake_form("2.K.964.3.0.a.g")
+        f = self._satake_form("2.K.964.3.0.G.a.g")
         assert not f._satake_exact
         for p in [3, 5, 7]:
             al = f.satake_parameters(p)
@@ -1795,9 +1896,9 @@ class SmfTest(LmfdbTest):
         """
         Embedding labels that do not exist give 404
         """
-        self.need_cc("2.K.61.3.0.a.a")
-        for url in ["2/K/61/3.0/a/a/1/2/", "2/K/61/3.0/a/a/2/1/", "2/K/61/3.0/a/a/0/1/",
-                    "2/K/61/3.0/a/a/1.x/", "2/K/61/3.0/a/zz/1/1/"]:
+        self.need_cc("2.K.61.3.0.G.a.a")
+        for url in ["2/K/61/3.0/G/a/a/1/2/", "2/K/61/3.0/G/a/a/2/1/", "2/K/61/3.0/G/a/a/0/1/",
+                    "2/K/61/3.0/G/a/a/1.x/", "2/K/61/3.0/G/a/zz/1/1/"]:
             r = self.tc.get("/ModularForm/GSp/Q/" + url, follow_redirects=True)
             assert r.status_code == 404, url
 
@@ -1810,20 +1911,20 @@ class SmfTest(LmfdbTest):
         Sato-Tate groups: newform pages (properties and invariants), NULL values, search and column
         """
         self.need_sato_tate()
-        self.need_forms("2.K.275.3.0.a.d")
+        self.need_forms("2.K.275.3.0.G.a.d")
         # self-twist by chi_5, induced from a Hilbert newform over Q(sqrt 5)
-        data = self.check("2/K/275/3.0/a/d/", ["Sato-Tate group", "3.4.B.2.1a"])
+        data = self.check("2/K/275/3.0/G/a/d/", ["Sato-Tate group", "3.4.B.2.1a"])
         assert r"N(\mathrm{SU}(2)\times\mathrm{SU}(2))" in data
         # generic, and a Yoshida lift
-        self.check("2/S/1/20.0/a/d/", ["Sato-Tate group", "37.4.A.1.1a"])
-        self.check("2/P/2/2.12/a/a/", ["Sato-Tate group", "13.4.B.1.1a"])
+        self.check("2/S/1/20.0/G/a/a/", ["Sato-Tate group", "37.4.A.1.1a"])
+        self.check("2/P/2/2.12/Y/a/a/", ["Sato-Tate group", "13.4.B.1.1a"])
         # NULL: a candidate self-twist by chi_-4 that cannot be tested (no eigenvalues stored)
-        self.check("2/K/976/3.0/a/y/", ["Sato-Tate group", "not computed"])
+        self.check("2/K/976/3.0/G/a/y/", ["Sato-Tate group", "not computed"])
         # search by name (any weight) and by label; the column
         self.check("?search_type=List&sato_tate_group=N(SU(2)xSU(2))&showcol=sato_tate_group",
-                   ["8 matches", "2.K.578.3.0.a.i", "3.4.B.2.1a"])
+                   ["8 matches", "2.K.578.3.0.G.a.h", "3.4.B.2.1a"])
         self.check("?search_type=List&level=2&weight=%282%2C12%29&sato_tate_group=13.4.B.1.1a&aut_rep_type=any",
-                   ["unique match", "2.P.2.2.12.a.a"])
+                   ["unique match", "2.P.2.2.12.Y.a.a"])
         self.check("?search_type=List&sato_tate_group=banana", ["is not the label or name of a Sato-Tate group"])
 
     def test_paramodular_vector_weight_pages(self):
@@ -1831,38 +1932,38 @@ class SmfTest(LmfdbTest):
         Newform, space and search pages of the paramodular weights (3,2) and
         (4,2).  At a prime p || N the spin coefficient is a_p = c =
         lambda_p + eps p^a and lambda_{p^2} = -eps p^a c - p^(2a+1), with
-        a = k - 3 + j/2 (Roberts-Schmidt): for 2.K.11.4.2.a.a (a = 2,
+        a = k - 3 + j/2 (Roberts-Schmidt): for 2.K.11.4.2.G.a.a (a = 2,
         eps = +1), lambda_11 = 4488, a_11 = 4609, lambda_{11^2} = -718740;
-        for 2.K.19.3.2.a.a (a = 1, eps = -1), lambda_19 = -950,
+        for 2.K.19.3.2.G.a.a (a = 1, eps = -1), lambda_19 = -950,
         lambda_{19^2} = -25270
         """
-        self.need_forms("2.K.11.4.2.a.a")
-        self.check("2/K/11/4.2/a/a/", [
-            "Newform orbit 2.K.11.4.2.a.a",
+        self.need_forms("2.K.11.4.2.G.a.a")
+        self.check("2/K/11/4.2/G/a/a/", [
+            "Newform orbit 2.K.11.4.2.G.a.a",
             "General type (G)",
             "4609 * 11^{-s}",
             "- 92180 * 22^{-s}",  # a_22 = a_2 a_11 = -20 * 4609
             "4488",
             "-718740",
         ])
-        self.need_forms("2.K.19.3.2.a.a")
-        self.check("2/K/19/3.2/a/a/", ["Newform orbit 2.K.19.3.2.a.a", "-950", "-25270"])
-        self.need_forms("2.K.87.4.2.a.c")
-        self.check("2/K/87/4.2/a/c/", [
+        self.need_forms("2.K.19.3.2.G.a.a")
+        self.check("2/K/19/3.2/G/a/a/", ["Newform orbit 2.K.19.3.2.G.a.a", "-950", "-25270"])
+        self.need_forms("2.K.87.4.2.G.a.c")
+        self.check("2/K/87/4.2/G/a/c/", [
             "x^{20} - 60 x^{19} - 559 x^{18}",
             r"\Z[\lambda_1, \ldots, \lambda_{5}]",
         ])
         self.need_spaces("2.K.87.4.2.a")
         self.check("2/K/87/4.2/a/", [
             "Space of Siegel modular forms of level 87 and weight (4, 2)",
-            "2.K.87.4.2.a.c",
+            "2.K.87.4.2.G.a.c",
         ])
         self.check("?search_type=List&degree=2&family=K&weight=%284%2C2%29&level=11-13",
-                   ["both matches", "2.K.11.4.2.a.a", "2.K.13.4.2.a.a"])
+                   ["both matches", "2.K.11.4.2.G.a.a", "2.K.13.4.2.G.a.a"])
         self.check("?search_type=Spaces&degree=2&family=K&weight=%284%2C2%29&level=87",
                    ["2.K.87.4.2.a", r"\(10\) + \(13\) + \(20\) + \(31\)"])
         self.check("?search_type=Traces&degree=2&family=K&weight=%284%2C2%29&level=11",
-                   ["2.K.11.4.2.a.a", "4609", "-558175"])
+                   ["2.K.11.4.2.G.a.a", "4609", "-558175"])
 
     def test_paramodular_spaces_complete(self):
         """
@@ -1947,7 +2048,7 @@ class SmfTest(LmfdbTest):
         self.check("?search_type=Dimensions&degree=2&family=K&weight=%283%2C2%29-%284%2C2%29&level=87",
                    ["(3, 2) 20", "(4, 2) 74"])
         self.check("?search_type=List&degree=2&family=K&weight=%283%2C2%29%2C%284%2C2%29&level=87",
-                   ["2.K.87.3.2.a.a", "2.K.87.4.2.a.a"])
+                   ["2.K.87.3.2.G.a.a", "2.K.87.4.2.G.a.a"])
         for bad, msg in [("%28k%2Cj%29", "is not a valid input for"),
                          ("%28%3Cb%3E4%3C%2Fb%3E%2C2%29", "&lt;b&gt;4&lt;/b&gt;"),
                          ("%283%2C2%29%2C%284%2C2%29x", "is not a valid input for")]:
@@ -2047,10 +2148,10 @@ class SmfTest(LmfdbTest):
         k1 <= k <= k2, the rows of the dimension table, not an interval in the
         lexicographic order of the arrays, which took in (4,0) and (3,4)
         """
-        self.need_forms("2.K.87.4.2.a.a")
-        self.need_forms("2.K.87.4.0.a.a")
+        self.need_forms("2.K.87.4.2.G.a.a")
+        self.need_forms("2.K.87.4.0.G.a.a")
         data = self.check("?search_type=List&degree=2&family=K&weight=%283%2C2%29-%284%2C2%29&level=87",
-                          ["2.K.87.3.2.a.a", "2.K.87.4.2.a.a"])
+                          ["2.K.87.3.2.G.a.a", "2.K.87.4.2.G.a.a"])
         assert "2.K.87.4.0." not in data
         assert "2.K.87.3.4." not in data
         self.check("?search_type=List&degree=2&family=K&weight=%283%2C2%29-%285%2C4%29&level=87",
@@ -2061,11 +2162,11 @@ class SmfTest(LmfdbTest):
         The pages /degree/family/ and /degree/family/level/k.j/ list the forms
         of that family, and of that level and weight
         """
-        self.need_forms("2.K.87.4.2.a.a")
-        data = self.check("2/K/87/4.2/", "2.K.87.4.2.a.a")
+        self.need_forms("2.K.87.4.2.G.a.a")
+        data = self.check("2/K/87/4.2/", "2.K.87.4.2.G.a.a")
         assert "2.K.87.3.2." not in data
         assert "2.K.87.4.0." not in data
-        self.need_forms("2.P.2.2.12.a.a")
+        self.need_forms("2.P.2.2.12.Y.a.a")
         data = self.check("2/P/", "2.P.")
         assert not re.search(r"2\.[KS]\.\d+\.\d+\.\d+\.[a-z]+\.[a-z]+", data)
 
@@ -2074,15 +2175,15 @@ class SmfTest(LmfdbTest):
         Space, newform and embedded newform pages have the breadcrumbs
         degree, family, level, weight, character orbit, newform orbit and embedding
         """
-        self.need_forms("2.K.87.4.2.a.a")
+        self.need_forms("2.K.87.4.2.G.a.a")
         crumbs = ['href="/ModularForm/GSp/Q/2/"', 'href="/ModularForm/GSp/Q/2/K/"',
                   'href="/ModularForm/GSp/Q/2/K/87/"', 'href="/ModularForm/GSp/Q/2/K/87/4.2/"',
                   'href="/ModularForm/GSp/Q/2/K/87/4.2/a/"',
                   "Degree 2", "Family K", "Level 87", "Weight (4,2)", "Character orbit a"]
         self.check("2/K/87/4.2/a/", crumbs)
-        form = crumbs + ['href="/ModularForm/GSp/Q/2/K/87/4.2/a/a/"', "Newform orbit a"]
-        self.check("2/K/87/4.2/a/a/", form)
-        self.check("2/K/87/4.2/a/a/1/1/", form + ["Embedding 1.1"])
+        form = crumbs + ['href="/ModularForm/GSp/Q/2/K/87/4.2/G/a/a/"', "Newform orbit a"]
+        self.check("2/K/87/4.2/G/a/a/", form)
+        self.check("2/K/87/4.2/G/a/a/1/1/", form + ["Embedding 1.1"])
 
     def test_browse_weight_links(self):
         """
@@ -2120,7 +2221,7 @@ class SmfTest(LmfdbTest):
         """
         A label degree.family in the jump box goes to the family page
         """
-        self.need_forms("2.K.87.4.2.a.a")
+        self.need_forms("2.K.87.4.2.G.a.a")
         self.check("?jump=2.K", "2.K.")
 
     def test_twists(self):
@@ -2197,7 +2298,7 @@ class SmfHigherDegreeTest(LmfdbTest):
 
     def test_weight_and_motivic_weight(self):
         from lmfdb.siegel_modular_forms.arthur import degree_of_label, weight_display, motivic_weight
-        assert degree_of_label("3.K.1.12.0.a.a") == 3 and degree_of_label("2.K.1.12.0.a") == 2
+        assert degree_of_label("3.K.1.12.0.M.a.a") == 3 and degree_of_label("2.K.1.12.0.a") == 2
         assert weight_display([12, 0], 3) == "12" and weight_display([12, 0], 2) == "(12, 0)"
         assert weight_display([10, 2], None) == "(10, 2)"
         assert motivic_weight(2, [12, 0]) == 21 and motivic_weight(2, [10, 2]) == 19
@@ -2307,7 +2408,7 @@ class SmfHigherDegreeTest(LmfdbTest):
             query = {}
             common_parse({'degree': '3', 'weight': '12'}, query)
             assert query['degree'] == 3
-            assert url_for_label("3.K.1.12.0.a.a") == "/ModularForm/GSp/Q/3/K/1/12.0/a/a/"
+            assert url_for_label("3.K.1.12.0.M.a.a") == "/ModularForm/GSp/Q/3/K/1/12.0/M/a/a/"
             assert url_for_label("4.K.1.12.0.a") == "/ModularForm/GSp/Q/4/K/1/12.0/a/"
         self.need_forms()
         data = self.tc.get("/ModularForm/GSp/Q/?level=1&weight=12&search_type=List").get_data(as_text=True)
@@ -2368,7 +2469,7 @@ class SmfHigherDegreeTest(LmfdbTest):
         self.need_higher_degree()
         for f in db.smf_newforms.search({'degree': {'$gt': 2}}, ['label', 'degree', 'weight', 'aut_rep_type', 'arthur_parameter']):
             n, k = f['degree'], f['weight'][0]
-            url = "%d/K/1/%d.0/a/%s/" % (n, k, f['label'].split('.')[-1])
+            url = "%d/K/1/%d.0/%s/a/%s/" % (n, k, f['aut_rep_type'], f['label'].split('.')[-1])
             data = self.check(url, ["Newform orbit %s" % f['label'], "Degree", "Hecke eigenvalues",
                                     {'I': "Ikeda lift", 'M': "Miyawaki lift"}[f['aut_rep_type']]])
             for absent in ["Sato-Tate group", "Satake parameters", "Fourier coefficients", "Standard L-function"]:
@@ -2394,6 +2495,6 @@ class SmfHigherDegreeTest(LmfdbTest):
             assert ("Ikeda lifts (I)" in data) == (n % 2 == 0)
             self.check("?degree=%d" % n, [f['label']])
             self.check("", ["degree %d" % n])
-        for old, label in [("Sp6Z.12_Miyawaki", "3.K.1.12.0.a.a"), ("Sp8Z.8_Ikeda", "4.K.1.8.0.a.a")]:
+        for old, label in [("Sp6Z.12_Miyawaki", "3.K.1.12.0.M.a.a"), ("Sp8Z.8_Ikeda", "4.K.1.8.0.I.a.a")]:
             if db.smf_newforms.label_exists(label):
                 self.check(old, ["Newform orbit %s" % label])
