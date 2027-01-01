@@ -518,6 +518,8 @@ class WebNewformSpace():
         self.type_label = '.'.join(parts[:-1] + [aut_type, parts[-1]])
         self.aut_type = aut_type
         self.newforms = [f for f in self.newforms if f['aut_rep_type'] == aut_type]
+        self.bread = get_bread(degree=self.degree, family=self.family, level=self.level, weight=self.weight,
+                               char_orbit_label=self.char_orbit_label, aut_type=aut_type)
         self.title = r"Space of Siegel modular forms of type (%s), level %s and weight %s" % (aut_type, self.level, tuple(self.weight))
         self.properties = [('Label', self.type_label)] + [p for p in self.properties if p[0] not in ('Label', 'Newform subspaces')]
         self.properties.append(('Newform subspaces', str(len(self.newforms))))

@@ -39,20 +39,31 @@ def cmf_url(label):
 
 
 def smf_newform_url(label):
-    # 2.K.160.4.0.a.i -> /ModularForm/GSp/Q/2/K/160/4.0/a/i/
+    # 2.K.160.4.0.G.a.i -> /ModularForm/GSp/Q/2/K/160/4.0/G/a/i/
     parts = label.split('.')
     return '/ModularForm/GSp/Q/' + '/'.join(parts[:3] + ['.'.join(parts[3:5])] + parts[5:]) + '/'
 
 # A newform label carries the automorphic type before the character orbit, as the Eisenstein labels
 # N.k.E.c.x of classical modular forms: degree.family.level.weight.type.char_orbit.hecke_orbit, e.g.
 # 2.K.61.3.0.G.a.a; degree.family.level.weight.type.char_orbit is the newspace of that type.
-AUT_TYPES = 'GYPQF'
-LABEL_RE = re.compile(r"^[0-9]+\.[A-Z]+\.[0-9]+(\.[0-9]+)+\.[GYPQF]\.[a-z]+\.[a-z]+$")
-EMB_LABEL_RE = re.compile(r"^[0-9]+\.[A-Z]+\.[0-9]+(\.[0-9]+)+\.[GYPQF]\.[a-z]+\.[a-z]+\.[0-9]+\.[0-9]+$")
-TYPE_SPACE_LABEL_RE = re.compile(r"^[0-9]+\.[A-Z]+\.[0-9]+(\.[0-9]+)+\.[GYPQF]\.[a-z]+$")
+# The order is that of smf_lmfdb common_populate.TYPES (the type bits of hecke_orbit_code): degree 2
+# G, Y, P, Q, F; degree > 2 I (Ikeda lifts) and M (Miyawaki lifts), e.g. 4.K.1.8.0.I.a.a.
+AUT_TYPES = ('G', 'Y', 'P', 'Q', 'F', 'I', 'M')
+_T = '[%s]' % ''.join(AUT_TYPES)
+LABEL_RE = re.compile(r"^[0-9]+\.[A-Z]+\.[0-9]+(\.[0-9]+)+\.%s\.[a-z]+\.[a-z]+$" % _T)
+EMB_LABEL_RE = re.compile(r"^[0-9]+\.[A-Z]+\.[0-9]+(\.[0-9]+)+\.%s\.[a-z]+\.[a-z]+\.[0-9]+\.[0-9]+$" % _T)
+TYPE_SPACE_LABEL_RE = re.compile(r"^[0-9]+\.[A-Z]+\.[0-9]+(\.[0-9]+)+\.%s\.[a-z]+$" % _T)
 SMF_LABEL_RE = re.compile(r"^(?P<degree>[1-9][0-9]*)(\.(?P<family>[A-Z]+)(\.(?P<level>[1-9][0-9]*)"
-                          r"(\.(?P<weight>[0-9]+(\.[0-9]+)*)(\.(?P<aut_type>[GYPQF]))?(\.(?P<char_orbit_label>[a-z]+)"
+                          r"(\.(?P<weight>[0-9]+(\.[0-9]+)*)(\.(?P<aut_type>%s))?(\.(?P<char_orbit_label>[a-z]+)" % _T +
                           r"(\.(?P<hecke_orbit>[a-z]+)(\.(?P<conrey_index>[0-9]+)\.(?P<embedding>[0-9]+))?)?)?)?)?)?$")
+
+
+def newform_space_label(label):
+    """The label of the newspace of the newform (or embedded newform) label: 2.K.61.3.0.G.a.a -> 2.K.61.3.0.a"""
+    d = parse_smf_label(label)
+    if d is None or 'hecke_orbit' not in d:
+        raise ValueError("Invalid newform label %s" % label)
+    return '.'.join([d['degree'], d['family'], d['level'], d['weight'], d['char_orbit_label']])
 
 
 def parse_smf_label(label):
@@ -339,7 +350,10 @@ def decode_hecke_orbit(code):
     """The newform label of a hecke_orbit_code (smf_lmfdb common_populate.make_orbit_code: the
     degree in bits 0-3, 1 + the place of the type in AUT_TYPES in bits 4-7)."""
     degree = str(code % 2**4)
-    aut_type = AUT_TYPES[((code >> 4) % 2**4) - 1]
+    t = (code >> 4) % 2**4
+    if not 1 <= t <= len(AUT_TYPES):
+        raise ValueError("hecke_orbit_code %s has no automorphic type" % code)
+    aut_type = AUT_TYPES[t - 1]
     family = chr((code >> 8) % 2**8)
     level = str((code >> 16) % 2**16)
     weight_k = str((code >> 32) % 2**8)
@@ -678,7 +692,7 @@ class WebNewform():
     @property
     def bread(self):
         kwds = dict(degree=self.degree, family=self.family, level=self.level, weight=self.weight,
-                    char_orbit_label=self.char_orbit_label,
+                    char_orbit_label=self.char_orbit_label, aut_type=self.aut_rep_type,
                     hecke_orbit=cremona_letter_code(self.hecke_orbit - 1))
         if self.embedding_label is not None:
             kwds['embedding_label'] = self.embedding_label
@@ -793,7 +807,7 @@ class WebNewform():
         """the URL of the newform orbit, without the leading and trailing slashes"""
         weight = '.'.join(str(w) for w in self.weight)
         return '/'.join(['ModularForm/GSp/Q', str(self.degree), self.family, str(self.level), weight,
-                         self.char_orbit_label, self.hecke_orbit_label])
+                         self.aut_rep_type, self.char_orbit_label, self.hecke_orbit_label])
 
     @lazy_attribute
     def lfunction_label(self):
@@ -1123,8 +1137,8 @@ class WebNewform():
         c, e = elabel.split('.')
         return url_for('smf.by_url_embedded_newform_label', degree=self.degree, family=self.family,
                        level=self.level, weight='.'.join(str(x) for x in self.weight),
-                       char_orbit_label=self.char_orbit_label, hecke_orbit=self.hecke_orbit_label,
-                       conrey_index=c, embedding=e)
+                       aut_type=self.aut_rep_type, char_orbit_label=self.char_orbit_label,
+                       hecke_orbit=self.hecke_orbit_label, conrey_index=c, embedding=e)
 
     def setup_cc_data(self, info):
         """

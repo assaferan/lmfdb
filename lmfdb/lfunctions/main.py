@@ -1130,7 +1130,7 @@ def l_function_smf_page(degree, family, level, weight, aut_type, char_orbit_labe
 
 # the URL from before the type was in the Siegel newform labels (2026-12): .../2/K/61/3.0/a/a/
 @l_function_page.route("/ModularForm/GSp/Q/<int:degree>/<family>/<int:level>/<weight>/<char_orbit_label>/<hecke_orbit>/")
-def l_function_smf_old_page(degree, family, level, weight, char_orbit_label, hecke_orbit):
+def l_function_smf_old_label_page(degree, family, level, weight, char_orbit_label, hecke_orbit):
     from lmfdb.siegel_modular_forms.siegel_modular_form import new_newform_label
     old = '.'.join(map(str, [degree, family, level, weight, char_orbit_label, hecke_orbit]))
     new = new_newform_label(old)

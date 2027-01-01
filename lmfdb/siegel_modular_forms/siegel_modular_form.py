@@ -28,7 +28,7 @@ from lmfdb.utils.interesting import interesting_knowls
 from lmfdb.utils.search_columns import SearchColumns, LinkCol, MathCol, FloatCol, ProcessedCol, MultiProcessedCol, ColGroup, SpacerCol
 from lmfdb.api import datapage
 from lmfdb.siegel_modular_forms.web_newform import (
-    WebNewform, LABEL_RE, AUT_TYPES, HAS_TWISTS, parse_smf_label,
+    WebNewform, LABEL_RE, AUT_TYPES, HAS_TWISTS, parse_smf_label, newform_space_label,
     cyc_display, field_display_gen, quad_field_knowl)
 from lmfdb.siegel_modular_forms import smf_page
 from lmfdb.siegel_modular_forms import legacy
@@ -54,6 +54,17 @@ def new_newform_label(old_label):
     if 'smf_old_labels' not in db.tablenames:
         return None
     return db.smf_old_labels.lookup(old_label, 'label')
+
+def redirect_old_url(old_parts, emb_parts):
+    """A permanent redirect to the page of the embedded newform whose old newform label has the
+    components old_parts, emb_parts its conrey index and embedding; None if smf_old_labels does not
+    know the label or emb_parts are not integers"""
+    if not all(str(x).isdigit() for x in emb_parts):
+        return None
+    new = new_newform_label(".".join(map(str, old_parts)))
+    if new is None:
+        return None
+    return redirect(url_for_label(new + "." + ".".join(map(str, emb_parts))), 301)
 
 def redirect_old_label(label, endpoint):
     """A permanent redirect to endpoint with the current label, if label is an old newform label
@@ -278,7 +289,7 @@ def display_decomp(level, weight, char_orbit_label, hecke_orbit_dims, new_cusp_d
             terms.append("<a href='%s'>%s</a>" % (url_for_label(labels[0]), short))
             continue
         if space_label is None and labels[0]:
-            space_label = '.'.join(labels[0].split('.')[:-1])
+            space_label = newform_space_label(labels[0])
         if space_label is not None:
             # the space as visible search fields, so that refining or paging keeps it
             query = dict(space_search_fields(space_label), dim=dim, is_cuspidal='yes', aut_rep_type=AUT_TYPE_ANY)
@@ -822,6 +833,10 @@ def by_url_type_space_label(degree, family, level, weight, aut_type, char_orbit_
 # Utility redirect for bread and links from embedding table: .../<hecke_orbit>/<n>.<i>/
 @smf_page.route("/<int:degree>/<family>/<int:level>/<weight>/<aut_type>/<char_orbit_label>/<hecke_orbit>/<embedding_label>/")
 def by_url_newform_conrey5(degree, family, level, weight, aut_type, char_orbit_label, hecke_orbit, embedding_label):
+    if aut_type not in AUT_TYPES:
+        # the URL .../3.0/a/a/1/1/ of an embedded newform from before the type was in the labels
+        old = redirect_old_url([degree, family, level, weight, aut_type, char_orbit_label], [hecke_orbit, embedding_label])
+        return old if old is not None else abort(404, "Invalid label")
     if embedding_label.count('.') != 1:
         return abort(404, "Invalid embedding label: periods")
     conrey_index, embedding = embedding_label.split('.')
@@ -833,6 +848,12 @@ def by_url_newform_conrey5(degree, family, level, weight, aut_type, char_orbit_l
 
 @smf_page.route("/<int:degree>/<family>/<int:level>/<weight>/<aut_type>/<char_orbit_label>/<hecke_orbit>/")
 def by_url_newform_label(degree, family, level, weight, aut_type, char_orbit_label, hecke_orbit):
+    if aut_type not in AUT_TYPES:
+        # the URL .../3.0/a/a/1.1/ of an embedded newform from before the type was in the labels
+        m = re.match(r'^([0-9]+)\.([0-9]+)$', hecke_orbit)
+        old = redirect_old_url([degree, family, level, weight, aut_type, char_orbit_label], list(m.groups())) if m else None
+        if old is not None:
+            return old
     valid_weight = check_valid_weight(weight, degree)
     if not valid_weight[0]:
         return abort(404, valid_weight[1])
@@ -989,10 +1010,16 @@ def download_embedded_newform(label):
 
 @smf_page.route("/download_embeddings/<label>")
 def download_embeddings(label):
+    old = redirect_old_label(label, "smf.download_embeddings")
+    if old is not None:
+        return old
     return SMF_download().download_embeddings(label)
 
 @smf_page.route("/download_satake/<label>")
 def download_satake(label):
+    old = redirect_old_label(label, "smf.download_satake")
+    if old is not None:
+        return old
     return SMF_download().download_satake(label)
 
 @smf_page.route("/download_newspace/<label>")
